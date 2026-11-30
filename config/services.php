@@ -14,6 +14,10 @@ return [
     |
     */
 
+    'apify' => [
+        'token' => env('APIFY_TOKEN'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

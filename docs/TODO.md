@@ -1,6 +1,6 @@
 # TODO
 
-Stack: **Laravel only** (Blade + Tailwind for UI, queue jobs + scheduler for pipeline, PostgreSQL + pgvector).
+Stack: **Laravel only** (Blade + Tailwind for UI, queue jobs + scheduler for pipeline, PostgreSQL).
 Tasks grouped by area. `D1`–`D7` = target day.
 
 ## Overview: Which Feature Needs What
@@ -33,7 +33,7 @@ Only **Collect posts** needs the crawler. Everything else runs on seed data, so 
 | Run every 30–60 min | Scheduler in `routes/console.php` |
 | Manual run / import | Artisan commands (`php artisan pipeline:run`, `posts:import`) |
 | Validate LLM output | `Validator` + fallback to `lainnya` / `null` |
-| Vectors | pgvector extension, cosine distance `<=>` in query |
+| Vectors | Embedding in JSON column, cosine similarity in PHP (only compare issues with same category + kecamatan, last 14 days) |
 | Pages | Blade + Tailwind (already installed via Vite) |
 | Charts / map | Chart.js + Leaflet via npm |
 | Filters | GET query string, `paginate()` |
@@ -48,7 +48,7 @@ Only **Collect posts** needs the crawler. Everything else runs on seed data, so 
 - [ ] Apify account + API token (crawl Instagram, TikTok, Threads)
 - [ ] LLM API key (classification + summary + embedding)
 - [ ] Telegram bot token + chat ID (via @BotFather)
-- [ ] PostgreSQL with pgvector (local or Supabase)
+- [x] PostgreSQL (local or Supabase)
 - [ ] Hosting that runs Laravel + queue worker + scheduler (Laravel Cloud / Railway / VPS)
 - [ ] Google Places API key (optional, reviews of public services)
 
@@ -81,7 +81,7 @@ Only **Collect posts** needs the crawler. Everything else runs on seed data, so 
 - [ ] D2 Label 200 posts for evaluation
 
 ## 4. Database
-- [ ] D1 PostgreSQL + `CREATE EXTENSION vector`
+- [x] D1 PostgreSQL database `tuntas_laporan`
 - [ ] D1 Migrations + models: kecamatan, desa, landmark, opd, raw_posts, posts, issues, issue_status_log, alerts, audit_log
 - [ ] D1 Seeders: kecamatan, desa, OPD, categories
 
