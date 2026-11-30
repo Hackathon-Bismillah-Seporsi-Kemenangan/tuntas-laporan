@@ -1,58 +1,60 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Tuntas Laporan
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+> Mendengar keluhan warga Jember dari media sosial, lalu mengubahnya menjadi tindakan
 
-## About Laravel
+Tuntas Laporan mengumpulkan postingan publik dari **Threads, TikTok, Instagram, dan X**, lalu menggunakan AI untuk mengenali **keluhan warga**: apa masalahnya, di **kecamatan** mana, seberapa **mendesak**, dan **dinas (OPD)** mana yang bertanggung jawab. Hasilnya disajikan dalam dashboard untuk Bupati dan OPD Kabupaten Jember.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Fitur
+- 📊 **Ringkasan Bupati**: top isu minggu ini + ringkasan AI dalam bahasa sederhana
+- 🗺️ **Peta 31 kecamatan**: sebaran keluhan per kategori
+- 📰 **Feed keluhan**: filter per kategori, platform, wilayah, urgensi
+- 🧩 **Pengelompokan isu**: ratusan postingan serupa digabung menjadi satu isu
+- 🚨 **Deteksi lonjakan**: notifikasi Telegram sebelum isu viral
+- 🏛️ **Routing ke OPD + status tindak lanjut**
+- 🔒 **Privasi**: identitas penulis dianonimkan, tanpa fitur pelacakan individu
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Dokumentasi
+| File | Isi |
+|---|---|
+| [`PRD.md`](PRD.md) | Kebutuhan produk, persona, fitur, metrik, risiko |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Arsitektur, stack, skema DB, API, struktur repo |
+| [`AGENTS.md`](AGENTS.md) | Panduan untuk AI coding agent & kontributor |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
+## Quick Start
 ```bash
-composer require laravel/boost --dev
+cp .env.example .env            # isi API key LLM, DB URL, token Telegram
+docker compose up -d db
 
-php artisan boost:install
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run python scripts/seed_db.py
+uv run python -m app.pipeline.run
+uv run uvicorn app.main:app --reload
+
+cd ../frontend
+pnpm install && pnpm dev        # http://localhost:3000
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### `.env.example`
+```
+LLM_PROVIDER=
+LLM_API_KEY=
+LLM_MODEL_CLASSIFY=
+LLM_MODEL_SUMMARY=
+EMBEDDING_MODEL=
+AUTHOR_HASH_SALT=ganti-dengan-string-acak
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
 
-## Contributing
+## Tim
+| Nama | Peran |
+|---|---|
+| … | Data Engineer |
+| … | AI & Backend |
+| … | Frontend & Produk |
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Catatan Etika
+Sistem ini hanya memproses konten **publik**, menganonimkan identitas penulis, dan dirancang untuk **perbaikan layanan publik, bukan pengawasan warga**. Lihat `PRD.md` §8.
