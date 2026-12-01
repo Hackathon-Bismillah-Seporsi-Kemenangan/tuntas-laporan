@@ -47,8 +47,8 @@ it('stores complaints with masked text and validated fields', function () {
 
     expect(RawPost::where('processed', false)->count())->toBe(0);
 
-    // The emoji comment never reaches the LLM; the comment is sent with its video as context.
-    Http::assertSentCount(1);
+    // The emoji comment never reaches the LLM; the video goes alone, the comment with its video as context.
+    Http::assertSentCount(2);
     Http::assertSent(fn ($request) => ! str_contains($request['messages'][1]['content'], '❤️')
         && str_contains($request['messages'][1]['content'], '"konteks": "Jalan depan SMP 2 Tanggul')
         && ($request['reasoning_effort'] ?? null) === 'none');

@@ -47,7 +47,11 @@ class ClassifyPosts extends Command
 
         $bar = $this->output->createProgressBar($candidates->count());
 
-        foreach ($candidates->chunk(max(1, (int) $this->option('batch'))) as $batch) {
+        // A 9B model misjudges a post depending on its batch neighbors, so posts go one per call. Comments are short and many, so they stay batched.
+        [$comments, $posts] = $candidates->partition(fn (RawPost $p) => $p->media_type === 'comment');
+        $batches = $posts->chunk(1)->concat($comments->chunk(max(1, (int) $this->option('batch'))));
+
+        foreach ($batches as $batch) {
             try {
                 $results = collect($llm->json($system, $this->userPrompt($batch, $parents), $schema)['items'] ?? [])->keyBy('id');
             } catch (Throwable $e) {
