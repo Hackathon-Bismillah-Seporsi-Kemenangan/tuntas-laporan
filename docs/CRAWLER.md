@@ -61,6 +61,14 @@ Flow: keywords → Apify `futurizerush/meta-threads-scraper` (mode `search`, new
 
 Relevance is low: keyword `jember` is mostly chatter, job offers and selling. First real run: 30 posts + 109 replies → 6 reports (TikTok 40%, Instagram 15%, Threads 4%).
 
+## "Perbarui" Button
+
+Every dashboard page has **Perbarui**. It queues job `App\Jobs\RefreshData`: `crawl:tiktok`, `crawl:instagram`, `crawl:threads` (each `--limit=10 --comments=10 --days=7`), then `pipeline:classify` (which also groups issues). A dialog shows the current step and reloads the page when done.
+
+- **Needs a queue worker** with a long timeout: `composer run dev` (already set), or `php artisan queue:work --timeout=3700`. Without a worker the dialog stays on "Menunggu antrean" and tells you to start one.
+- About 10–40 minutes and about $1 of Apify credit per click. A second click while it runs does not start another run.
+- If one platform fails, the others still run; the dialog lists what failed.
+
 ## Classify Into Reports (local AI)
 
 Crawled rows are raw text. `pipeline:classify` turns them into dashboard reports (`posts`): complaint or not, title, category, urgency, kecamatan/desa, OPD.
@@ -68,6 +76,7 @@ Crawled rows are raw text. `pipeline:classify` turns them into dashboard reports
 1. Start an OpenAI-compatible LLM server. Either:
    - **LM Studio** on this Mac: load `qwen/qwen3.5-9b`, start the server. `.env`: `LLM_BASE_URL=http://127.0.0.1:1234/v1`, `LLM_MODEL=qwen/qwen3.5-9b`
    - **Ollama** on another laptop in the same network (must listen on the network: `OLLAMA_HOST=0.0.0.0 ollama serve`). `.env`: `LLM_BASE_URL=http://<laptop-ip>:11434/v1`, `LLM_MODEL=qwen3.5:9b-q4_K_M`. Check with `curl http://<laptop-ip>:11434/api/tags`. The first call loads the model (about 2.5 minutes), then about 15 seconds per call.
+   - **Fallback:** set `LLM_FALLBACK_BASE_URL` (+ `LLM_FALLBACK_MODEL`) to use a second server when the first is unreachable, times out or returns a server error. Example: primary Ollama on the other laptop, fallback LM Studio on this Mac (`http://127.0.0.1:1234/v1`, `qwen/qwen3.5-9b`). After the first failure the rest of the run stays on the fallback; `storage/logs/laravel.log` gets a warning. LM Studio must be able to load the model: unload other models first, or it refuses with "insufficient system resources".
 2. `.env`: also a random `AUTHOR_HASH_SALT` (`openssl rand -hex 32`, never change it later).
 3. Run after every crawl:
 

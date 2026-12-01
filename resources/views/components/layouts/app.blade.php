@@ -56,4 +56,28 @@
             {{ $slot }}
         </main>
     </div>
+
+    <form id="refresh-form" method="POST" action="{{ route('refresh.store') }}" data-status-url="{{ route('refresh.show') }}"
+        data-running="{{ \App\Jobs\RefreshData::isRunning() ? 'true' : 'false' }}">
+        @csrf
+    </form>
+
+    <dialog id="refresh-dialog" aria-labelledby="refresh-title" class="m-auto w-full max-w-md rounded-xl p-0 shadow-2xl backdrop:bg-gray-900/40">
+        <div class="p-6">
+            <div class="flex items-center gap-3">
+                <span data-refresh-spinner class="size-6 animate-spin rounded-full border-2 border-brand-100 border-t-brand-600"></span>
+                <h2 id="refresh-title" class="text-lg font-semibold">Memperbarui data</h2>
+            </div>
+            <p class="mt-4 text-sm text-gray-800" data-refresh-label aria-live="polite">Memulai...</p>
+            <div class="mt-3 h-1.5 rounded-full bg-gray-100">
+                <div class="h-1.5 rounded-full bg-brand-600 transition-all" style="width: 0%" data-refresh-bar></div>
+            </div>
+            <p class="mt-3 text-xs text-gray-500" data-refresh-hint>Mengambil data TikTok, Instagram dan Threads lalu mengklasifikasi dengan AI. Bisa 10–40 menit; proses tetap berjalan walau jendela ini ditutup.</p>
+            <ul class="mt-3 space-y-1 text-xs text-red-700" data-refresh-errors></ul>
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" data-refresh-close class="rounded-lg border border-gray-200 px-4 py-2 text-sm hover:border-gray-300">Tutup</button>
+                <button type="button" data-refresh-reload hidden class="rounded-lg bg-brand-600 px-4 py-2 text-sm text-white hover:bg-brand-700">Muat ulang halaman</button>
+            </div>
+        </div>
+    </dialog>
 </x-layouts.base>

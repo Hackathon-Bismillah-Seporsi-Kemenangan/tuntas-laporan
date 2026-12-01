@@ -13,6 +13,12 @@ document.querySelectorAll('[data-toggle-password]').forEach((button) => {
     });
 });
 
+const refreshForm = document.getElementById('refresh-form');
+
+if (refreshForm) {
+    initRefresh(refreshForm);
+}
+
 const mapElement = document.getElementById('map');
 
 if (mapElement) {
@@ -125,4 +131,70 @@ function reportPopup(marker, detailUrl) {
     footer.append(link);
 
     return box;
+}
+
+// "Perbarui": start crawl + classification in the background and show its progress until it finishes.
+function initRefresh(form) {
+    const dialog = document.getElementById('refresh-dialog');
+    const el = (name) => dialog.querySelector(`[data-refresh-${name}]`);
+    const csrf = form.querySelector('[name=_token]').value;
+    let timer = null;
+
+    const show = (status) => {
+        const done = status.state === 'done' || status.state === 'failed';
+        const waitingSeconds = (Date.now() - Date.parse(status.started_at)) / 1000;
+
+        el('label').textContent = status.step > 0 && !done ? `${status.label} (${status.step}/${status.total})` : status.label;
+        el('bar').style.width = `${done ? 100 : Math.max(5, ((status.step - 1) / status.total) * 100)}%`;
+        el('spinner').hidden = done;
+        el('reload').hidden = !done;
+        el('errors').replaceChildren(...(status.errors ?? []).map((error) => Object.assign(document.createElement('li'), { textContent: error })));
+
+        if (status.state === 'running' && status.step === 0 && waitingSeconds > 20) {
+            el('hint').textContent = 'Belum ada worker antrean yang mengambil tugas ini. Jalankan: php artisan queue:work --timeout=3600';
+        }
+
+        if (done) {
+            clearInterval(timer);
+            el('hint').textContent = status.state === 'done' ? 'Data terbaru sudah masuk.' : 'Proses berhenti. Data yang sudah diambil tetap tersimpan.';
+        }
+    };
+
+    const poll = async () => {
+        const response = await fetch(form.dataset.statusUrl, { headers: { Accept: 'application/json' } });
+        show(await response.json());
+    };
+
+    const open = () => {
+        dialog.showModal();
+        clearInterval(timer);
+        timer = setInterval(poll, 3000);
+    };
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        if (!confirm('Ambil data baru dari semua medsos? Proses memakai kredit Apify (sekitar $1) dan bisa 10–40 menit.')) {
+            return;
+        }
+
+        const response = await fetch(form.action, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+        });
+        open();
+        show(await response.json());
+    });
+
+    el('close').addEventListener('click', () => {
+        clearInterval(timer);
+        dialog.close();
+    });
+    el('reload').addEventListener('click', () => window.location.reload());
+
+    // A run started earlier (or from another tab) is still going: show its progress right away.
+    if (form.dataset.running === 'true') {
+        open();
+        poll();
+    }
 }

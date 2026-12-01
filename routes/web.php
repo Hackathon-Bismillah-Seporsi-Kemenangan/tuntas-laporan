@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\IsuController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\PetaController;
+use App\Http\Controllers\RefreshController;
 use App\Http\Controllers\RingkasanController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,5 +22,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
     Route::patch('/laporan/{post}/status', [LaporanController::class, 'updateStatus'])->name('laporan.status');
     Route::get('/laporan/{post}/sumber', [LaporanController::class, 'source'])->name('laporan.source');
+    Route::post('/perbarui', [RefreshController::class, 'store'])->middleware('throttle:6,1')->name('refresh.store');
+    Route::get('/perbarui', [RefreshController::class, 'show'])->name('refresh.show');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });

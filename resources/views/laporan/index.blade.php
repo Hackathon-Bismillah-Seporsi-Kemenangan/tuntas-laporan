@@ -31,9 +31,7 @@
                     <div class="flex gap-2">
                         <x-filter-select name="hari" :label="null" icon="calendar" :value="$filters['hari'] ?? 7"
                             :options="[1 => '24 jam terakhir', 7 => '7 hari terakhir', 30 => '30 hari terakhir', 0 => 'Semua waktu']" />
-                        <a href="{{ request()->fullUrl() }}" class="flex items-center gap-2 rounded-lg border border-gray-200 px-3.5 py-2.5 text-sm hover:border-gray-300">
-                            <x-icon name="refresh" /> Perbarui
-                        </a>
+                        <x-refresh-button />
                     </div>
                 </div>
 
