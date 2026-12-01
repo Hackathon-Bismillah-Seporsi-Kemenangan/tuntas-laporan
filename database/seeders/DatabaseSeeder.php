@@ -15,11 +15,12 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
+        // Local login only; production accounts are created by the instance administrator.
         User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+            'name' => 'Diskominfo',
+            'email' => 'admin@jemberkab.go.id',
         ]);
+
+        $this->call(DemoPostSeeder::class);
     }
 }

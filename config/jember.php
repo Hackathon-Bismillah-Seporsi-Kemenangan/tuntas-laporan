@@ -1,0 +1,56 @@
+<?php
+
+return [
+
+    'platforms' => [
+        'tiktok' => 'TikTok',
+        'instagram' => 'Instagram',
+        'threads' => 'Threads',
+        'x' => 'X',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Kecamatan
+    |--------------------------------------------------------------------------
+    |
+    | The 31 kecamatan of Kabupaten Jember with a map center point [lat, lng].
+    |
+    */
+
+    // shortcut: approximate centers typed by hand (±a few km), replace with OSM/BIG boundary data before the map needs polygons.
+    'kecamatan' => [
+        'Ajung' => [-8.230, 113.660],
+        'Ambulu' => [-8.345, 113.605],
+        'Arjasa' => [-8.105, 113.740],
+        'Balung' => [-8.265, 113.535],
+        'Bangsalsari' => [-8.200, 113.535],
+        'Gumukmas' => [-8.315, 113.405],
+        'Jelbuk' => [-8.080, 113.765],
+        'Jenggawah' => [-8.255, 113.645],
+        'Jombang' => [-8.255, 113.335],
+        'Kalisat' => [-8.130, 113.810],
+        'Kaliwates' => [-8.183, 113.683],
+        'Kencong' => [-8.285, 113.375],
+        'Ledokombo' => [-8.150, 113.900],
+        'Mayang' => [-8.190, 113.810],
+        'Mumbulsari' => [-8.250, 113.740],
+        'Pakusari' => [-8.170, 113.770],
+        'Panti' => [-8.160, 113.620],
+        'Patrang' => [-8.150, 113.705],
+        'Puger' => [-8.370, 113.470],
+        'Rambipuji' => [-8.205, 113.605],
+        'Semboro' => [-8.225, 113.450],
+        'Silo' => [-8.230, 113.870],
+        'Sukorambi' => [-8.170, 113.660],
+        'Sukowono' => [-8.060, 113.835],
+        'Sumberbaru' => [-8.140, 113.400],
+        'Sumberjambe' => [-8.060, 113.930],
+        'Sumbersari' => [-8.175, 113.715],
+        'Tanggul' => [-8.165, 113.455],
+        'Tempurejo' => [-8.300, 113.700],
+        'Umbulsari' => [-8.265, 113.440],
+        'Wuluhan' => [-8.330, 113.540],
+    ],
+
+];

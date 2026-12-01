@@ -1,1 +1,93 @@
-//
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+
+document.querySelectorAll('[data-autosubmit]').forEach((input) => {
+    input.addEventListener('change', () => input.form.requestSubmit());
+});
+
+document.querySelectorAll('[data-toggle-password]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const input = document.getElementById(button.dataset.togglePassword);
+        input.type = input.type === 'password' ? 'text' : 'password';
+        button.setAttribute('aria-pressed', input.type === 'text');
+    });
+});
+
+const mapElement = document.getElementById('map');
+
+if (mapElement) {
+    initMap(mapElement);
+}
+
+function initMap(element) {
+    const markers = JSON.parse(element.dataset.markers);
+    const kecamatan = JSON.parse(element.dataset.kecamatan);
+    const selected = element.dataset.selected ? JSON.parse(element.dataset.selected) : null;
+    const home = { center: [-8.22, 113.64], zoom: 10 };
+
+    const map = L.map(element, { zoomControl: false }).setView(home.center, home.zoom);
+    L.control.zoom({ position: 'topright' }).addTo(map);
+    // Free OSM tiles, no API key. Fine for demo traffic; heavy use needs our own tile source (OSM tile policy).
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 18,
+    }).addTo(map);
+
+    const layer = L.layerGroup().addTo(map);
+
+    const filterByKecamatan = (name) => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('kecamatan', name);
+        url.searchParams.delete('laporan');
+        url.searchParams.delete('page');
+        window.location.href = url;
+    };
+
+    const render = (mode) => {
+        layer.clearLayers();
+        markers.forEach((marker) => {
+            const shape = mode === 'kepadatan'
+                ? L.circle(marker.latlng, { radius: 1000 + marker.total * 500, color: marker.color, weight: 1, fillOpacity: 0.35 })
+                : L.marker(marker.latlng, {
+                    icon: L.divIcon({
+                        className: '',
+                        html: `<span class="map-marker" style="background:${marker.color}">${marker.total}</span>`,
+                        iconSize: [32, 32],
+                    }),
+                });
+            shape.bindTooltip(`${marker.kecamatan}: ${marker.total} laporan`).on('click', () => filterByKecamatan(marker.kecamatan)).addTo(layer);
+        });
+    };
+
+    document.querySelectorAll('[data-map-mode]').forEach((button) => {
+        button.addEventListener('click', () => {
+            render(button.dataset.mapMode);
+            document.querySelectorAll('[data-map-mode]').forEach((other) => other.setAttribute('aria-pressed', other === button));
+        });
+    });
+
+    document.querySelector('[data-map-reset]')?.addEventListener('click', () => map.setView(home.center, home.zoom));
+
+    // "Hanya di area peta": hide reports whose kecamatan is outside the visible map.
+    const onlyInView = document.querySelector('[data-only-in-view]');
+    const applyViewFilter = () => {
+        const bounds = map.getBounds();
+        document.querySelectorAll('[data-report-kecamatan]').forEach((card) => {
+            const latlng = kecamatan[card.dataset.reportKecamatan];
+            card.hidden = onlyInView.checked && !(latlng && bounds.contains(latlng));
+        });
+    };
+    onlyInView?.addEventListener('change', applyViewFilter);
+    map.on('moveend', () => onlyInView?.checked && applyViewFilter());
+
+    render('titik');
+
+    if (selected?.latlng) {
+        // Keep the selected report visible left of the detail panel (480px wide).
+        map.setView(selected.latlng, 11, { animate: false }).panBy([240, 0], { animate: false });
+        L.popup({ closeButton: false, autoClose: false, closeOnClick: false, autoPan: false, className: 'report-popup', maxWidth: 260, offset: [0, -12] })
+            .setLatLng(selected.latlng)
+            .setContent(document.getElementById('selected-popup').innerHTML)
+            .openOn(map);
+    }
+}
