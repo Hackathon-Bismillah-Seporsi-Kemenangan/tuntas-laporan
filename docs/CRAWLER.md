@@ -42,6 +42,25 @@ Flow: `#hashtag` → Apify `apify/instagram-hashtag-scraper`, `@profile` → Api
 
 Useful sources found so far: `@infojember`, `@jember.keras` (local news, incidents + complaint comments), `@pemkabjember` (mostly praise, sometimes complaints in comments). `#jember` is mostly entertainment, `#jalanrusakjember` returned nothing recent.
 
+## Threads
+
+```bash
+php artisan crawl:threads                                    # default: @infojember + keyword "jember"
+php artisan crawl:threads --q="@infojember" --q="banjir" --days=7 --comments=10
+```
+
+Same options as TikTok. `--q` takes a keyword, `#hashtag` (treated as keyword) or `@profile`. `--limit` and `--comments` are raised to at least 10 (actor minimum).
+
+Flow: keywords → Apify `futurizerush/meta-threads-scraper` (mode `search`, newest first, `--days` filtered on Apify's side), `@profile` → same actor (mode `user`) → replies via `futurizerush/threads-replies-scraper` (max 20 posts per run, only posts that have replies) → `raw_posts`.
+
+- `platform_post_id` is the post code (the id in the URL); replies link to their post via `parent_post_id`.
+- `media_type` is `text`, `photo`, `video`, `carousel` or `comment`.
+- Search without login **only works with single words**: `jember` returns posts, `banjir jember` or `pdam jember` return nothing.
+- Only `@infojember` exists on Threads; `@jember.keras` and `@pemkabjember` do not.
+- Cost: $2.50 per 1,000 results + about $0.05 per run.
+
+Relevance is low: keyword `jember` is mostly chatter, job offers and selling. First real run: 30 posts + 109 replies → 6 reports (TikTok 40%, Instagram 15%, Threads 4%).
+
 ## Classify Into Reports (local AI)
 
 Crawled rows are raw text. `pipeline:classify` turns them into dashboard reports (`posts`): complaint or not, title, category, urgency, kecamatan/desa, OPD.
@@ -75,10 +94,10 @@ GUI (TablePlus / DBeaver): `127.0.0.1:5432`, database `tuntas_laporan`.
 
 | Column | Content |
 |---|---|
-| `platform` | `tiktok` or `instagram` |
-| `platform_post_id` | TikTok video ID, Instagram shortCode, or comment ID |
+| `platform` | `tiktok`, `instagram` or `threads` |
+| `platform_post_id` | TikTok video ID, Instagram shortCode, Threads post code, or comment ID |
 | `parent_post_id` | For a comment: ID of its video or post |
-| `media_type` | `video`, `image`, `sidecar`, or `comment` |
+| `media_type` | `video`, `image`, `sidecar`, `text`, `photo`, `carousel`, or `comment` |
 | `author_handle` | Username. Stored **only** in this table (privacy rule) |
 | `text`, `url`, `posted_at` | Post content (`posted_at` in UTC) |
 | `likes`, `comments`, `shares`, `views` | Engagement |
