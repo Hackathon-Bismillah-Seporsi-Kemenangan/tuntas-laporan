@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\IsuController;
 use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\PetaController;
+use App\Http\Controllers\RingkasanController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -10,7 +13,11 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::redirect('/', '/laporan');
+    Route::redirect('/', '/ringkasan');
+    Route::get('/ringkasan', [RingkasanController::class, 'index'])->name('ringkasan.index');
+    Route::get('/peta', [PetaController::class, 'index'])->name('peta.index');
+    Route::get('/isu', [IsuController::class, 'index'])->name('isu.index');
+    Route::post('/isu/{issue}/catatan', [IsuController::class, 'storeNote'])->name('isu.notes.store');
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
     Route::patch('/laporan/{post}/status', [LaporanController::class, 'updateStatus'])->name('laporan.status');
     Route::get('/laporan/{post}/sumber', [LaporanController::class, 'source'])->name('laporan.source');

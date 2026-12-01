@@ -36,7 +36,7 @@ function initMap(element) {
     const layer = L.layerGroup().addTo(map);
 
     const filterByKecamatan = (name) => {
-        const url = new URL(window.location.href);
+        const url = new URL(element.dataset.clickUrl ?? window.location.href);
         url.searchParams.set('kecamatan', name);
         url.searchParams.delete('laporan');
         url.searchParams.delete('page');
@@ -55,7 +55,15 @@ function initMap(element) {
                         iconSize: [32, 32],
                     }),
                 });
-            shape.bindTooltip(`${marker.kecamatan}: ${marker.total} laporan`).on('click', () => filterByKecamatan(marker.kecamatan)).addTo(layer);
+            shape.bindTooltip(`${marker.kecamatan}: ${marker.total} laporan`);
+
+            if (element.dataset.detailUrl) {
+                shape.bindPopup(() => reportPopup(marker, element.dataset.detailUrl), { className: 'report-popup', maxWidth: 280, offset: [0, -8] });
+            } else {
+                shape.on('click', () => filterByKecamatan(marker.kecamatan));
+            }
+
+            shape.addTo(layer);
         });
     };
 
@@ -90,4 +98,31 @@ function initMap(element) {
             .setContent(document.getElementById('selected-popup').innerHTML)
             .openOn(map);
     }
+}
+
+// Popup with the most urgent report of a kecamatan. Built with textContent: titles come from the LLM and must not be parsed as HTML.
+function reportPopup(marker, detailUrl) {
+    const box = document.createElement('div');
+    const line = (text, className) => {
+        const p = document.createElement('p');
+        p.className = className;
+        p.textContent = text;
+        box.append(p);
+
+        return p;
+    };
+
+    line(`${marker.top.category} · ${marker.top.urgency}`, 'text-xs text-brand-700');
+    line(marker.top.title, 'mt-2 text-sm font-medium text-gray-900');
+    line(marker.top.place, 'mt-2 text-xs text-gray-600');
+    line(`Lokasi perkiraan (tingkat ${marker.top.precision})`, 'mt-1 text-xs text-gray-600');
+    const footer = line(`Sumber: ${marker.top.platform} · ${marker.top.ago}`, 'mt-3 flex items-end justify-between gap-3 text-xs text-gray-600');
+
+    const link = document.createElement('a');
+    link.href = `${detailUrl}?hari=0&laporan=${marker.top.id}`;
+    link.className = 'shrink-0 text-brand-700 hover:underline';
+    link.textContent = marker.total > 1 ? `Lihat detail (${marker.total}) →` : 'Lihat detail →';
+    footer.append(link);
+
+    return box;
 }

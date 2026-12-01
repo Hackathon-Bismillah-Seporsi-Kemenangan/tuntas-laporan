@@ -65,8 +65,10 @@ Relevance is low: keyword `jember` is mostly chatter, job offers and selling. Fi
 
 Crawled rows are raw text. `pipeline:classify` turns them into dashboard reports (`posts`): complaint or not, title, category, urgency, kecamatan/desa, OPD.
 
-1. Start LM Studio, load `qwen/qwen3.5-9b`, start the server (`http://127.0.0.1:1234`).
-2. `.env`: `LLM_BASE_URL`, `LLM_MODEL`, and a random `AUTHOR_HASH_SALT` (`openssl rand -hex 32`, never change it later).
+1. Start an OpenAI-compatible LLM server. Either:
+   - **LM Studio** on this Mac: load `qwen/qwen3.5-9b`, start the server. `.env`: `LLM_BASE_URL=http://127.0.0.1:1234/v1`, `LLM_MODEL=qwen/qwen3.5-9b`
+   - **Ollama** on another laptop in the same network (must listen on the network: `OLLAMA_HOST=0.0.0.0 ollama serve`). `.env`: `LLM_BASE_URL=http://<laptop-ip>:11434/v1`, `LLM_MODEL=qwen3.5:9b-q4_K_M`. Check with `curl http://<laptop-ip>:11434/api/tags`. The first call loads the model (about 2.5 minutes), then about 15 seconds per call.
+2. `.env`: also a random `AUTHOR_HASH_SALT` (`openssl rand -hex 32`, never change it later).
 3. Run after every crawl:
 
 ```bash
@@ -74,6 +76,7 @@ php artisan pipeline:classify              # all rows with processed = false
 php artisan pipeline:classify --limit=20   # small test
 ```
 
+- At the end it runs `php artisan pipeline:cluster`: reports with the same category + kecamatan are grouped into one open issue (table `issues`, shown on the Isu page). Reports without kecamatan or in `lainnya` are not grouped.
 - Emoji and very short comments are skipped without calling the AI.
 - Usernames, phone numbers and NIK are masked before the AI sees the text and before it is saved in `posts`.
 - If LM Studio is down, the command stops and the rest stays `processed = false` for the next run.

@@ -90,7 +90,7 @@ class ClassifyPosts extends Command
         $this->newLine(2);
         $this->table(array_keys($stats), [$stats]);
 
-        return self::SUCCESS;
+        return $this->call('pipeline:cluster');
     }
 
     /**

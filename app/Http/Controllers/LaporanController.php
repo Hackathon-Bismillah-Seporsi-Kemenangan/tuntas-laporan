@@ -16,13 +16,7 @@ class LaporanController extends Controller
     public function index(Request $request): View
     {
         $filters = $request->validate([
-            'q' => ['nullable', 'string', 'max:100'],
-            'kategori' => ['nullable', Rule::enum(Category::class)],
-            'kecamatan' => ['nullable', Rule::in(array_keys(config('jember.kecamatan')))],
-            'urgensi' => ['nullable', Rule::enum(Urgency::class)],
-            'platform' => ['nullable', Rule::in(array_keys(config('jember.platforms')))],
-            'status' => ['nullable', Rule::enum(PostStatus::class)],
-            'hari' => ['nullable', Rule::in([0, 1, 7, 30])],
+            ...self::filterRules(),
             'urut' => ['nullable', Rule::in(['mendesak', 'terbaru'])],
             'laporan' => ['nullable', 'integer'],
         ]);
@@ -35,18 +29,7 @@ class LaporanController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        $coordinates = config('jember.kecamatan');
-        $markers = (clone $query)
-            ->whereNotNull('kecamatan')
-            ->selectRaw('kecamatan, count(*) as total, max(urgency) as max_urgency')
-            ->groupBy('kecamatan')
-            ->get()
-            ->map(fn (Post $row) => [
-                'kecamatan' => $row->kecamatan,
-                'total' => $row->total,
-                'color' => Urgency::from((int) $row->max_urgency)->hex(),
-                'latlng' => $coordinates[$row->kecamatan],
-            ]);
+        $markers = Post::kecamatanMarkers($query);
 
         $selected = isset($filters['laporan']) ? Post::with('rawPost:id,url')->find($filters['laporan']) : null;
 
@@ -58,6 +41,24 @@ class LaporanController extends Controller
             'lastUpdated' => Post::max('updated_at'),
             'filters' => $filters,
         ]);
+    }
+
+    /**
+     * Query string filters shared by the Laporan and Peta pages.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public static function filterRules(): array
+    {
+        return [
+            'q' => ['nullable', 'string', 'max:100'],
+            'kategori' => ['nullable', Rule::enum(Category::class)],
+            'kecamatan' => ['nullable', Rule::in(array_keys(config('jember.kecamatan')))],
+            'urgensi' => ['nullable', Rule::enum(Urgency::class)],
+            'platform' => ['nullable', Rule::in(array_keys(config('jember.platforms')))],
+            'status' => ['nullable', Rule::enum(PostStatus::class)],
+            'hari' => ['nullable', Rule::in([0, 1, 7, 30])],
+        ];
     }
 
     public function updateStatus(Request $request, Post $post): RedirectResponse

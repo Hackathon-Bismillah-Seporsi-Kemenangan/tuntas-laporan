@@ -94,19 +94,21 @@ Only **Collect posts** needs the crawler. Everything else runs on seed data, so 
 - [ ] D2 Geocode (kecamatan, desa, landmark, exact + fuzzy)
 - [ ] D3 Artisan command `classifier:eval` (precision/recall per field) → prompt v2
 - [ ] D3 Run full pipeline on seed, collect wrong cases, fix prompt
-- [ ] D3 Embedding + cluster into issues + LLM issue title/summary
+- [x] D3 Cluster into issues by category + kecamatan (`pipeline:cluster`)
+- [ ] Embedding-based clustering + LLM issue title/summary
 - [ ] D4 Spike detection + alerts table
 - [ ] D4 Weekly AI summary
 
 ## 6. Pages & Routes (Blade)
 - [ ] D1 Base layout + sidebar (Ringkasan, Peta, Keluhan, Isu, OPD)
 - [ ] D1 Render Jember kecamatan GeoJSON in Leaflet
-- [ ] D3 Ringkasan page: KPI, top 5 issues, AI summary, 30-day trend chart
-- [ ] D3 Peta page: choropleth + category filter (JSON route for map data)
+- [x] D3 Ringkasan page: KPI, top 5 issues, summary, 7/30-day volume chart (summary is a template from the numbers, not LLM yet)
+- [x] D3 Peta page: markers per kecamatan + filters + report popup (no kecamatan boundaries yet, so no choropleth)
 - [ ] D3 Feed Keluhan page: filter category, platform, kecamatan, urgency, date
-- [ ] D4 Detail Isu page: summary, sample posts (anonymous), status
+- [x] D4 Isu page: list + detail, example report, status, follow-up notes
 - [ ] D4 Per-OPD page
-- [ ] D4 Update issue status + correct post classification (admin only)
+- [x] D4 Update issue status (history kept in `issue_notes`)
+- [ ] D4 Correct post classification (admin only)
 - [ ] D4 Weekly report page
 - [ ] D4 Manual "run pipeline" button (admin only)
 - [ ] D5 Empty / error states, consistent category colors, tablet responsive

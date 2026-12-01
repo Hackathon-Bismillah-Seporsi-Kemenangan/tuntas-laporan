@@ -13,7 +13,7 @@ it('logs in with valid credentials', function () {
     $user = User::factory()->create();
 
     $this->post('/login', ['email' => $user->email, 'password' => 'password'])
-        ->assertRedirect(route('laporan.index'));
+        ->assertRedirect(route('ringkasan.index'));
 
     $this->assertAuthenticatedAs($user);
 });

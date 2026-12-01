@@ -29,7 +29,7 @@ class LoginController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('laporan.index'));
+        return redirect()->intended(route('ringkasan.index'));
     }
 
     public function destroy(Request $request): RedirectResponse

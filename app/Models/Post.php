@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
 
 /**
@@ -48,6 +49,14 @@ class Post extends Model
     }
 
     /**
+     * @return BelongsTo<Issue, $this>
+     */
+    public function issue(): BelongsTo
+    {
+        return $this->belongsTo(Issue::class);
+    }
+
+    /**
      * Like count in Indonesian short form, e.g. 1,2 rb.
      */
     public function likesLabel(): string
@@ -57,6 +66,41 @@ class Post extends Model
             $this->likes >= 1_000 => Number::format($this->likes / 1_000, maxPrecision: 1, locale: 'id').' rb',
             default => (string) $this->likes,
         };
+    }
+
+    /**
+     * One map marker per kecamatan: report count, highest urgency, and the most urgent report for the popup.
+     *
+     * @param  Builder<Post>  $query
+     * @return Collection<int, array<string, mixed>>
+     */
+    public static function kecamatanMarkers(Builder $query): Collection
+    {
+        $coordinates = config('jember.kecamatan');
+
+        // shortcut: loads located reports into PHP to group them; fine for thousands of rows, move to SQL window functions beyond that.
+        return (clone $query)
+            ->whereNotNull('kecamatan')
+            ->orderByDesc('urgency')->orderByDesc('posted_at')
+            ->get(['id', 'title', 'category', 'urgency', 'kecamatan', 'desa', 'location_precision', 'platform', 'posted_at'])
+            ->groupBy('kecamatan')
+            ->map(fn (Collection $posts, string $kecamatan) => [
+                'kecamatan' => $kecamatan,
+                'total' => $posts->count(),
+                'color' => $posts->first()->urgency->hex(),
+                'latlng' => $coordinates[$kecamatan],
+                'top' => [
+                    'id' => $posts->first()->id,
+                    'title' => $posts->first()->title,
+                    'category' => $posts->first()->category->label(),
+                    'urgency' => $posts->first()->urgency->value.' '.$posts->first()->urgency->label(),
+                    'place' => $kecamatan.($posts->first()->desa ? ' · Desa '.$posts->first()->desa : ''),
+                    'precision' => $posts->first()->location_precision,
+                    'platform' => config('jember.platforms')[$posts->first()->platform] ?? $posts->first()->platform,
+                    'ago' => $posts->first()->posted_at->diffForHumans(),
+                ],
+            ])
+            ->values();
     }
 
     /**
