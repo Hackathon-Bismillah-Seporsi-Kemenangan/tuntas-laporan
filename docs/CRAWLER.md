@@ -25,6 +25,23 @@ Useful sources found so far: `@wadulguse` (Bupati complaint channel), `@pemkabje
 
 Keep runs small for now (`--limit=10`, few queries): one Apify call waits max 300 seconds, so a big run can time out and still be billed.
 
+## Instagram
+
+```bash
+php artisan crawl:instagram                                           # default accounts + #infojember
+php artisan crawl:instagram --q="@infojember" --q="#banjirjember" --days=7 --comments=30
+```
+
+Same options as TikTok, but `--q` only takes `@profile` or `#hashtag`: Instagram has no keyword search for posts, so plain text is skipped with a warning.
+
+Flow: `#hashtag` → Apify `apify/instagram-hashtag-scraper`, `@profile` → Apify `apify/instagram-scraper` (also filters `--days` on Apify's side) → comments via `apify/instagram-comment-scraper`, only for posts that have comments → `raw_posts`.
+
+- `platform_post_id` is the post **shortCode** (the id in the URL, e.g. `DgZNLd3Sr1x`); comments link to it via `parent_post_id`.
+- `media_type` is `image`, `video`, `sidecar` (carousel) or `comment`.
+- `likes` is empty when the owner hides the like count.
+
+Useful sources found so far: `@infojember`, `@jember.keras` (local news, incidents + complaint comments), `@pemkabjember` (mostly praise, sometimes complaints in comments). `#jember` is mostly entertainment, `#jalanrusakjember` returned nothing recent.
+
 ## Where the Data Is Saved
 
 **Local PostgreSQL**: database `tuntas_laporan`, table `raw_posts`. No files are written.
@@ -38,10 +55,10 @@ GUI (TablePlus / DBeaver): `127.0.0.1:5432`, database `tuntas_laporan`.
 
 | Column | Content |
 |---|---|
-| `platform` | `tiktok` |
-| `platform_post_id` | TikTok video ID or comment ID |
-| `parent_post_id` | For a comment: ID of its video |
-| `media_type` | `video` or `comment` |
+| `platform` | `tiktok` or `instagram` |
+| `platform_post_id` | TikTok video ID, Instagram shortCode, or comment ID |
+| `parent_post_id` | For a comment: ID of its video or post |
+| `media_type` | `video`, `image`, `sidecar`, or `comment` |
 | `author_handle` | Username. Stored **only** in this table (privacy rule) |
 | `text`, `url`, `posted_at` | Post content (`posted_at` in UTC) |
 | `likes`, `comments`, `shares`, `views` | Engagement |
