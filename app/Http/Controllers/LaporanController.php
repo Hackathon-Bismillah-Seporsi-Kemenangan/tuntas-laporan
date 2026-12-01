@@ -22,7 +22,7 @@ class LaporanController extends Controller
             'urgensi' => ['nullable', Rule::enum(Urgency::class)],
             'platform' => ['nullable', Rule::in(array_keys(config('jember.platforms')))],
             'status' => ['nullable', Rule::enum(PostStatus::class)],
-            'hari' => ['nullable', Rule::in([1, 7, 30])],
+            'hari' => ['nullable', Rule::in([0, 1, 7, 30])],
             'urut' => ['nullable', Rule::in(['mendesak', 'terbaru'])],
             'laporan' => ['nullable', 'integer'],
         ]);

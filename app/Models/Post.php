@@ -69,7 +69,7 @@ class Post extends Model
     protected function applyFilters(Builder $query, array $filters): void
     {
         $query
-            ->where('posted_at', '>=', now()->subDays((int) ($filters['hari'] ?? 7)))
+            ->when((int) ($filters['hari'] ?? 7) > 0, fn (Builder $q) => $q->where('posted_at', '>=', now()->subDays((int) ($filters['hari'] ?? 7))))
             ->when($filters['q'] ?? null, fn (Builder $q, string $search) => $q->where(fn (Builder $q) => $q
                 ->whereLike('title', "%{$search}%")
                 ->orWhereLike('text_masked', "%{$search}%")))

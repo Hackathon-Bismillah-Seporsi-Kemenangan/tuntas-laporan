@@ -46,7 +46,7 @@ Only **Collect posts** needs the crawler. Everything else runs on seed data, so 
 
 ### Accounts & Keys
 - [ ] Apify account + API token (crawl Instagram, TikTok, Threads)
-- [ ] LLM API key (classification + summary + embedding)
+- [x] LLM: local LM Studio `qwen/qwen3.5-9b` (no key)
 - [ ] Telegram bot token + chat ID (via @BotFather)
 - [x] PostgreSQL (local or Supabase)
 - [ ] Hosting that runs Laravel + queue worker + scheduler (Laravel Cloud / Railway / VPS)
@@ -54,7 +54,7 @@ Only **Collect posts** needs the crawler. Everything else runs on seed data, so 
 
 ### Decisions (D1)
 - [x] Stack: Laravel
-- [ ] LLM provider
+- [x] LLM provider: local LM Studio (OpenAI-compatible, swap via `.env`)
 - [ ] Final product name
 - [ ] Contest rules on scraping / third-party data
 
@@ -63,7 +63,7 @@ Only **Collect posts** needs the crawler. Everything else runs on seed data, so 
 - [ ] D1 Keyword + hashtag list (place names, kecamatan, landmarks, `#jember`, `#infojember`, ...)
 - [ ] D1 Test Apify actors: IG comments, TikTok search/comments, Threads (max 1 hour each), note cost and data quality
 - [ ] D1 First pull ≥ 300 real posts → `database/seed/*.jsonl`
-- [ ] D2 Apify service class → map result to `raw_posts` row
+- [x] D2 Apify service class → map result to `raw_posts` row
 - [ ] D2 Seed ≥ 1,500 posts (target ≥ 2,000 total)
 - [ ] D3 Artisan command `crawl:apify` + schedule it
 - [ ] D4 Schedule pipeline every 30–60 minutes
@@ -86,10 +86,11 @@ Only **Collect posts** needs the crawler. Everything else runs on seed data, so 
 - [ ] D1 Seeders: kecamatan, desa, OPD, categories
 
 ## 5. AI Pipeline (queue jobs)
-- [ ] D1 LLM service class + 1 test classification call
+- [x] D1 LLM service class + 1 test classification call
 - [ ] D2 Normalize, dedupe, prefilter
-- [ ] D2 PII mask (username hash with salt, phone, NIK, names) + Pest test
-- [ ] D2 Classification prompt v1 + batching (10–20 posts) + validation + cache by text hash
+- [x] D2 PII mask (username hash with salt, phone, NIK) + Pest test. Names not masked yet
+- [x] D2 Classification prompt v1 + batching + validation (`pipeline:classify`)
+- [ ] D2 Cache LLM result by text hash
 - [ ] D2 Geocode (kecamatan, desa, landmark, exact + fuzzy)
 - [ ] D3 Artisan command `classifier:eval` (precision/recall per field) → prompt v2
 - [ ] D3 Run full pipeline on seed, collect wrong cases, fix prompt

@@ -2,6 +2,26 @@
 
 return [
 
+    // Salt for hashing author handles in posts.author_hash. Must be set and kept secret.
+    'author_hash_salt' => env('AUTHOR_HASH_SALT'),
+
+    'opd' => [
+        'Dinas PU Bina Marga dan Sumber Daya Air',
+        'Dinas PU Cipta Karya',
+        'BPBD',
+        'Perumda Air Minum Tirta Pandalungan',
+        'Dinas Lingkungan Hidup',
+        'Dinas Kesehatan',
+        'Dinas Pendidikan',
+        'Dinas Sosial',
+        'Dinas Perhubungan',
+        'Dispendukcapil',
+        'Satpol PP',
+        'Dinas Pariwisata dan Kebudayaan',
+        'Dinas Tanaman Pangan, Hortikultura dan Perkebunan',
+        'Diskominfo',
+    ],
+
     'platforms' => [
         'tiktok' => 'TikTok',
         'instagram' => 'Instagram',

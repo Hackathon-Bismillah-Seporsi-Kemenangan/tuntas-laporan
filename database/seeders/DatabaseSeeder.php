@@ -20,7 +20,5 @@ class DatabaseSeeder extends Seeder
             'name' => 'Diskominfo',
             'email' => 'admin@jemberkab.go.id',
         ]);
-
-        $this->call(DemoPostSeeder::class);
     }
 }

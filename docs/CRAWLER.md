@@ -42,6 +42,26 @@ Flow: `#hashtag` → Apify `apify/instagram-hashtag-scraper`, `@profile` → Api
 
 Useful sources found so far: `@infojember`, `@jember.keras` (local news, incidents + complaint comments), `@pemkabjember` (mostly praise, sometimes complaints in comments). `#jember` is mostly entertainment, `#jalanrusakjember` returned nothing recent.
 
+## Classify Into Reports (local AI)
+
+Crawled rows are raw text. `pipeline:classify` turns them into dashboard reports (`posts`): complaint or not, title, category, urgency, kecamatan/desa, OPD.
+
+1. Start LM Studio, load `qwen/qwen3.5-9b`, start the server (`http://127.0.0.1:1234`).
+2. `.env`: `LLM_BASE_URL`, `LLM_MODEL`, and a random `AUTHOR_HASH_SALT` (`openssl rand -hex 32`, never change it later).
+3. Run after every crawl:
+
+```bash
+php artisan pipeline:classify              # all rows with processed = false
+php artisan pipeline:classify --limit=20   # small test
+```
+
+- Emoji and very short comments are skipped without calling the AI.
+- Usernames, phone numbers and NIK are masked before the AI sees the text and before it is saved in `posts`.
+- If LM Studio is down, the command stops and the rest stays `processed = false` for the next run.
+- About 4 seconds per post on this Mac. 270 rows took about 15 minutes.
+- Prompt: `resources/prompts/classify.md`. Edit it, then re-run on everything:
+  `psql -d tuntas_laporan -c "delete from posts" -c "update raw_posts set processed = false"`
+
 ## Where the Data Is Saved
 
 **Local PostgreSQL**: database `tuntas_laporan`, table `raw_posts`. No files are written.

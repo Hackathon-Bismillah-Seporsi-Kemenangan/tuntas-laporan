@@ -102,3 +102,9 @@ it('formats likes in Indonesian short form', function (int $likes, string $label
     [2000, '2 rb'],
     [3_400_000, '3,4 jt'],
 ]);
+
+it('shows all reports with the all-time period', function () {
+    Post::factory()->create(['title' => 'Laporan tahun lalu', 'posted_at' => now()->subYear()]);
+
+    $this->get('/laporan?hari=0')->assertSee('Laporan tahun lalu');
+});

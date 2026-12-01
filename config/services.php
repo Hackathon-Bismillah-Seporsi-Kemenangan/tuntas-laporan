@@ -18,6 +18,13 @@ return [
         'token' => env('APIFY_TOKEN'),
     ],
 
+    // Any OpenAI-compatible chat API. Default: LM Studio on this machine.
+    'llm' => [
+        'url' => env('LLM_BASE_URL', 'http://127.0.0.1:1234/v1'),
+        'model' => env('LLM_MODEL', 'qwen/qwen3.5-9b'),
+        'key' => env('LLM_API_KEY'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
