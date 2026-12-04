@@ -15,7 +15,7 @@ beforeEach(function () {
 it('starts one background refresh, even when clicked twice', function () {
     Queue::fake();
 
-    $this->postJson('/perbarui')->assertOk()->assertJson(['state' => 'running', 'step' => 0, 'total' => 4]);
+    $this->postJson('/perbarui')->assertOk()->assertJson(['state' => 'running', 'step' => 0, 'total' => 2]);
     $this->postJson('/perbarui')->assertOk();
 
     Queue::assertPushed(RefreshData::class, 1);
@@ -33,23 +33,81 @@ it('starts a new run once the previous one is done or stale', function () {
     Queue::assertPushed(RefreshData::class, 2);
 });
 
+function startRun(): string
+{
+    $runId = now()->toIso8601String();
+    RefreshData::status(['state' => 'running', 'step' => 0, 'errors' => [], 'pid' => null, 'started_at' => $runId]);
+
+    return $runId;
+}
+
 it('runs every crawler and the classifier, and keeps going when one platform fails', function () {
     Artisan::shouldReceive('call')->once()->with('crawl:tiktok', ['--limit' => 10, '--comments' => 10, '--days' => 7])->andReturn(0);
     Artisan::shouldReceive('call')->once()->with('crawl:instagram', Mockery::any())->andThrow(new RuntimeException('Apify down'));
     Artisan::shouldReceive('call')->once()->with('crawl:threads', Mockery::any())->andReturn(0);
     Artisan::shouldReceive('call')->once()->with('pipeline:classify', [])->andReturn(1);
 
-    (new RefreshData)->handle();
+    (new RefreshData(startRun()))->handle();
 
     expect(RefreshData::status())->toMatchArray([
         'state' => 'done',
-        'step' => 4,
+        'step' => 2,
+        'pid' => null,
         'errors' => ['Mengambil data Instagram gagal', 'Mengklasifikasi laporan dengan AI gagal'],
     ]);
 });
 
+it('stops after the current step when Hentikan is clicked', function () {
+    $runId = startRun();
+    Artisan::shouldReceive('call')->once()->with('crawl:tiktok', Mockery::any())->andReturnUsing(function () {
+        // Clicked while the platforms are being crawled.
+        test()->deleteJson('/perbarui')->assertJson(['state' => 'stopping']);
+
+        return 0;
+    });
+    Artisan::shouldReceive('call')->once()->with('crawl:instagram', Mockery::any())->andReturn(0);
+    Artisan::shouldReceive('call')->once()->with('crawl:threads', Mockery::any())->andReturn(0);
+    Artisan::shouldReceive('call')->never()->with('pipeline:classify', Mockery::any());
+
+    (new RefreshData($runId))->handle();
+
+    expect(RefreshData::status())->toMatchArray(['state' => 'cancelled', 'label' => 'Dihentikan']);
+});
+
+it('cancels a queued run right away, and the job does nothing when a worker picks it up later', function () {
+    Queue::fake();
+    $this->postJson('/perbarui');
+    $job = Queue::pushed(RefreshData::class)->first();
+
+    $this->deleteJson('/perbarui')->assertJson(['state' => 'cancelled']);
+
+    Artisan::shouldReceive('call')->never();
+    $job->handle();
+    expect(RefreshData::status()['state'])->toBe('cancelled');
+});
+
+it('marks a run failed when its worker process is gone, so the dialog stops showing it', function () {
+    startRun();
+    // A PID that cannot exist.
+    RefreshData::status(['step' => 1, 'pid' => 99999999]);
+
+    $this->getJson('/perbarui')->assertJson(['state' => 'failed', 'label' => 'Proses terhenti']);
+    expect(RefreshData::isRunning())->toBeFalse();
+});
+
+it('ignores a job from an older run', function () {
+    $oldRunId = startRun();
+    $this->travel(1)->minutes();
+    startRun();
+
+    Artisan::shouldReceive('call')->never();
+    (new RefreshData($oldRunId))->handle();
+
+    expect(RefreshData::status()['state'])->toBe('running');
+});
+
 it('never retries a paid run and outlives the queue retry window', function () {
-    $job = new RefreshData;
+    $job = new RefreshData('run');
 
     expect($job->tries)->toBe(1)
         ->and(config('queue.connections.database.retry_after'))->toBeGreaterThan($job->timeout);

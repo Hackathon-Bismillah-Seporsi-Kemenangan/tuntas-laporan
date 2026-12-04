@@ -133,68 +133,106 @@ function reportPopup(marker, detailUrl) {
     return box;
 }
 
-// "Perbarui": start crawl + classification in the background and show its progress until it finishes.
+// "Perbarui": start crawl + classification in the background and show its progress.
+// "Sembunyikan" hides the dialog for this run (also after a page reload); "Hentikan proses" stops the run.
 function initRefresh(form) {
     const dialog = document.getElementById('refresh-dialog');
     const el = (name) => dialog.querySelector(`[data-refresh-${name}]`);
+    const buttonLabels = document.querySelectorAll('[data-refresh-button-label]');
     const csrf = form.querySelector('[name=_token]').value;
+    const hiddenKey = 'refresh-hidden-run';
+    const storage = {
+        get: () => { try { return sessionStorage.getItem(hiddenKey); } catch { return null; } },
+        set: (value) => { try { sessionStorage.setItem(hiddenKey, value); } catch { /* private mode: dialog just shows again */ } },
+    };
+    let status = JSON.parse(form.dataset.status);
     let timer = null;
 
-    const show = (status) => {
-        const done = status.state === 'done' || status.state === 'failed';
+    const isActive = () => status.state === 'running' || status.state === 'stopping';
+
+    const render = () => {
+        const active = isActive();
         const waitingSeconds = (Date.now() - Date.parse(status.started_at)) / 1000;
 
-        el('label').textContent = status.step > 0 && !done ? `${status.label} (${status.step}/${status.total})` : status.label;
-        el('bar').style.width = `${done ? 100 : Math.max(5, ((status.step - 1) / status.total) * 100)}%`;
-        el('spinner').hidden = done;
-        el('reload').hidden = !done;
+        el('label').textContent = status.step > 0 && active ? `${status.label} (${status.step}/${status.total})` : status.label;
+        el('bar').style.width = `${active ? Math.max(5, ((status.step - 1) / status.total) * 100) : 100}%`;
+        el('spinner').hidden = !active;
+        el('stop').hidden = status.state !== 'running';
+        el('reload').hidden = active;
         el('errors').replaceChildren(...(status.errors ?? []).map((error) => Object.assign(document.createElement('li'), { textContent: error })));
+        el('hint').textContent = {
+            done: 'Data terbaru sudah masuk.',
+            cancelled: 'Proses dihentikan. Data yang sudah diambil tetap tersimpan.',
+            failed: 'Proses berhenti. Data yang sudah diambil tetap tersimpan.',
+            stopping: 'Langkah yang sedang berjalan diselesaikan dulu, lalu proses berhenti.',
+        }[status.state] ?? (status.step === 0 && waitingSeconds > 20
+            ? 'Belum ada worker antrean yang mengambil tugas ini. Jalankan: php artisan queue:work --timeout=3700'
+            : 'Bisa 10–40 menit. Sembunyikan untuk tetap bekerja; proses jalan terus di latar.');
 
-        if (status.state === 'running' && status.step === 0 && waitingSeconds > 20) {
-            el('hint').textContent = 'Belum ada worker antrean yang mengambil tugas ini. Jalankan: php artisan queue:work --timeout=3600';
-        }
-
-        if (done) {
-            clearInterval(timer);
-            el('hint').textContent = status.state === 'done' ? 'Data terbaru sudah masuk.' : 'Proses berhenti. Data yang sudah diambil tetap tersimpan.';
-        }
+        buttonLabels.forEach((label) => {
+            label.textContent = active ? `Memperbarui… (${status.step}/${status.total})` : 'Perbarui';
+        });
     };
 
     const poll = async () => {
         const response = await fetch(form.dataset.statusUrl, { headers: { Accept: 'application/json' } });
-        show(await response.json());
+        status = await response.json();
+        render();
+
+        if (!isActive()) {
+            clearInterval(timer);
+            timer = null;
+        }
     };
 
-    const open = () => {
-        dialog.showModal();
-        clearInterval(timer);
-        timer = setInterval(poll, 3000);
+    // Keep polling while a run is active, also with the dialog hidden, so the button shows progress.
+    const watch = () => {
+        render();
+
+        if (isActive() && !timer) {
+            timer = setInterval(poll, 3000);
+        }
+    };
+
+    const send = async (method) => {
+        const response = await fetch(form.action, { method, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf } });
+        status = await response.json();
+        watch();
     };
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
 
+        if (isActive()) {
+            dialog.showModal();
+
+            return;
+        }
+
         if (!confirm('Ambil data baru dari semua medsos? Proses memakai kredit Apify (sekitar $1) dan bisa 10–40 menit.')) {
             return;
         }
 
-        const response = await fetch(form.action, {
-            method: 'POST',
-            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
-        });
-        open();
-        show(await response.json());
+        await send('POST');
+        dialog.showModal();
+    });
+
+    el('stop').addEventListener('click', () => {
+        if (confirm('Hentikan proses? Langkah yang sedang berjalan diselesaikan dulu.')) {
+            send('DELETE');
+        }
     });
 
     el('close').addEventListener('click', () => {
-        clearInterval(timer);
+        storage.set(status.started_at);
         dialog.close();
     });
     el('reload').addEventListener('click', () => window.location.reload());
 
-    // A run started earlier (or from another tab) is still going: show its progress right away.
-    if (form.dataset.running === 'true') {
-        open();
-        poll();
+    watch();
+
+    // Reopen after a reload only for a run the user has not hidden.
+    if (isActive() && storage.get() !== status.started_at) {
+        dialog.showModal();
     }
 }

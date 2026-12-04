@@ -24,5 +24,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/{post}/sumber', [LaporanController::class, 'source'])->name('laporan.source');
     Route::post('/perbarui', [RefreshController::class, 'store'])->middleware('throttle:6,1')->name('refresh.store');
     Route::get('/perbarui', [RefreshController::class, 'show'])->name('refresh.show');
+    Route::delete('/perbarui', [RefreshController::class, 'destroy'])->name('refresh.destroy');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });

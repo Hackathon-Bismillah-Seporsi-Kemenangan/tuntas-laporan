@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\Category;
 use App\Enums\PostStatus;
 use App\Enums\Urgency;
+use App\Jobs\RefreshData;
 use App\Models\Post;
 use App\Models\RawPost;
 use App\Services\Llm;
@@ -52,6 +53,14 @@ class ClassifyPosts extends Command
         $batches = $posts->chunk(1)->concat($comments->chunk(max(1, (int) $this->option('batch'))));
 
         foreach ($batches as $batch) {
+            // "Hentikan proses" on the dashboard; the rest stays pending for the next run.
+            if (RefreshData::stopRequested()) {
+                $bar->clear();
+                $this->warn('Stopped from the dashboard. Unprocessed posts stay pending.');
+
+                break;
+            }
+
             try {
                 $results = collect($llm->json($system, $this->userPrompt($batch, $parents), $schema)['items'] ?? [])->keyBy('id');
             } catch (Throwable $e) {

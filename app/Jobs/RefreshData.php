@@ -6,6 +6,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Concurrency;
 use Throwable;
 
 /**
@@ -18,12 +19,15 @@ class RefreshData implements ShouldQueue
 
     public const STATUS_KEY = 'refresh-data:status';
 
+    // Steps run in order; the commands of one step run at the same time, so the three Apify crawls run side by side instead of one after another.
     // Small runs keep Apify cost (about $1 per click) and each sync call well under its 300s limit.
     public const STEPS = [
-        ['crawl:tiktok', 'Mengambil data TikTok'],
-        ['crawl:instagram', 'Mengambil data Instagram'],
-        ['crawl:threads', 'Mengambil data Threads'],
-        ['pipeline:classify', 'Mengklasifikasi laporan dengan AI'],
+        ['Mengambil data TikTok, Instagram, dan Threads', [
+            'crawl:tiktok' => 'Mengambil data TikTok',
+            'crawl:instagram' => 'Mengambil data Instagram',
+            'crawl:threads' => 'Mengambil data Threads',
+        ]],
+        ['Mengklasifikasi laporan dengan AI', ['pipeline:classify' => 'Mengklasifikasi laporan dengan AI']],
     ];
 
     private const CRAWL_OPTIONS = ['--limit' => 10, '--comments' => 10, '--days' => 7];
@@ -34,33 +38,125 @@ class RefreshData implements ShouldQueue
     // Crawls take about 8 minutes, classification up to 40 on the slow Ollama laptop.
     public int $timeout = 3600;
 
+    /**
+     * @param  string  $runId  The started_at of the click that queued this job; a job from an older or stopped run does nothing.
+     */
+    public function __construct(public string $runId) {}
+
     public function handle(): void
     {
-        $errors = [];
+        if (! self::isCurrent($this->runId)) {
+            return;
+        }
 
-        foreach (self::STEPS as $index => [$command, $label]) {
-            self::status(['state' => 'running', 'step' => $index + 1, 'label' => $label, 'errors' => $errors]);
+        $errors = [];
+        self::status(['pid' => getmypid()]);
+
+        foreach (self::STEPS as $index => [$label, $commands]) {
+            if (self::stopRequested()) {
+                self::finish('cancelled', 'Dihentikan', $errors);
+
+                return;
+            }
+
+            self::status(['step' => $index + 1, 'label' => $label, 'errors' => $errors]);
+
+            // A loop, not nested arrow functions on one line: the closure serializer would pick the outer one.
+            $tasks = [];
+            foreach (array_keys($commands) as $command) {
+                $tasks[$command] = static fn () => self::runCommand($command);
+            }
 
             try {
-                $exitCode = Artisan::call($command, str_starts_with($command, 'crawl:') ? self::CRAWL_OPTIONS : []);
-                $failed = $exitCode !== 0;
+                $succeeded = Concurrency::run($tasks, $this->timeout);
             } catch (Throwable $e) {
+                // A child process died (out of memory, killed) before it could report back.
                 report($e);
-                $failed = true;
+                $succeeded = [];
             }
 
             // One platform failing should not stop the others.
-            if ($failed) {
-                $errors[] = $label.' gagal';
+            foreach ($commands as $command => $commandLabel) {
+                if (! ($succeeded[$command] ?? false)) {
+                    $errors[] = $commandLabel.' gagal';
+                }
             }
         }
 
-        self::status(['state' => 'done', 'step' => count(self::STEPS), 'label' => 'Selesai', 'errors' => $errors, 'finished_at' => now()->toIso8601String()]);
+        self::stopRequested()
+            ? self::finish('cancelled', 'Dihentikan', $errors)
+            : self::finish('done', 'Selesai', $errors);
+    }
+
+    /**
+     * Public because it runs inside a closure in a separate process.
+     */
+    public static function runCommand(string $command): bool
+    {
+        try {
+            return Artisan::call($command, str_starts_with($command, 'crawl:') ? self::CRAWL_OPTIONS : []) === 0;
+        } catch (Throwable $e) {
+            report($e);
+
+            return false;
+        }
     }
 
     public function failed(?Throwable $e): void
     {
-        self::status(['state' => 'failed', 'label' => 'Gagal', 'errors' => [$e?->getMessage() ?? 'Proses berhenti'], 'finished_at' => now()->toIso8601String()]);
+        if (self::isCurrent($this->runId)) {
+            self::finish('failed', 'Gagal', [$e?->getMessage() ?? 'Proses berhenti']);
+        }
+    }
+
+    /**
+     * Ask the running job to stop after its current step. A run whose worker never started or already died stops right away.
+     */
+    public static function stop(): void
+    {
+        $status = self::current();
+
+        if ($status['state'] !== 'running') {
+            return;
+        }
+
+        isset($status['pid'])
+            ? self::status(['state' => 'stopping', 'label' => 'Menghentikan setelah langkah ini selesai...'])
+            : self::finish('cancelled', 'Dihentikan', $status['errors'] ?? []);
+    }
+
+    public static function stopRequested(): bool
+    {
+        return self::status()['state'] === 'stopping';
+    }
+
+    /**
+     * Status with dead runs settled: when the worker process is gone (killed, timed out, restarted), the run is marked failed
+     * instead of showing "running" forever.
+     *
+     * @return array<string, mixed>
+     */
+    public static function current(): array
+    {
+        $status = self::status();
+        $active = in_array($status['state'], ['running', 'stopping'], true);
+
+        // shortcut: the PID check assumes the worker runs on this machine (true for composer run dev); a separate worker server needs a heartbeat instead.
+        if ($active && isset($status['pid']) && ! posix_kill($status['pid'], 0)) {
+            return self::finish('failed', 'Proses terhenti', [...$status['errors'] ?? [], 'Worker antrean berhenti di tengah proses. Data yang sudah diambil tetap tersimpan.']);
+        }
+
+        // Never picked up by a worker within 2 hours.
+        if ($active && now()->subHours(2)->gt($status['started_at'])) {
+            return self::finish('failed', 'Proses terhenti', ['Tidak ada worker antrean yang menjalankan proses ini.']);
+        }
+
+        return $status;
+    }
+
+    public static function isRunning(): bool
+    {
+        return in_array(self::current()['state'], ['running', 'stopping'], true);
     }
 
     /**
@@ -82,12 +178,18 @@ class RefreshData implements ShouldQueue
     }
 
     /**
-     * Running and not stale. A worker that died mid-run leaves "running" behind; after 2 hours it no longer blocks a new run.
+     * @param  list<string>  $errors
+     * @return array<string, mixed>
      */
-    public static function isRunning(): bool
+    private static function finish(string $state, string $label, array $errors): array
+    {
+        return self::status(['state' => $state, 'label' => $label, 'errors' => $errors, 'pid' => null, 'finished_at' => now()->toIso8601String()]);
+    }
+
+    private static function isCurrent(string $runId): bool
     {
         $status = self::status();
 
-        return $status['state'] === 'running' && now()->subHours(2)->lt($status['started_at'] ?? now());
+        return $status['state'] === 'running' && ($status['started_at'] ?? null) === $runId;
     }
 }

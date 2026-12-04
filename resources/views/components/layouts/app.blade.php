@@ -58,7 +58,7 @@
     </div>
 
     <form id="refresh-form" method="POST" action="{{ route('refresh.store') }}" data-status-url="{{ route('refresh.show') }}"
-        data-running="{{ \App\Jobs\RefreshData::isRunning() ? 'true' : 'false' }}">
+        data-status='@json(\App\Jobs\RefreshData::current())'>
         @csrf
     </form>
 
@@ -72,10 +72,11 @@
             <div class="mt-3 h-1.5 rounded-full bg-gray-100">
                 <div class="h-1.5 rounded-full bg-brand-600 transition-all" style="width: 0%" data-refresh-bar></div>
             </div>
-            <p class="mt-3 text-xs text-gray-500" data-refresh-hint>Mengambil data TikTok, Instagram dan Threads lalu mengklasifikasi dengan AI. Bisa 10–40 menit; proses tetap berjalan walau jendela ini ditutup.</p>
+            <p class="mt-3 text-xs text-gray-500" data-refresh-hint>Mengambil data TikTok, Instagram dan Threads lalu mengklasifikasi dengan AI. Bisa 10–40 menit. Sembunyikan untuk tetap bekerja; proses jalan terus di latar.</p>
             <ul class="mt-3 space-y-1 text-xs text-red-700" data-refresh-errors></ul>
             <div class="mt-5 flex justify-end gap-2">
-                <button type="button" data-refresh-close class="rounded-lg border border-gray-200 px-4 py-2 text-sm hover:border-gray-300">Tutup</button>
+                <button type="button" data-refresh-stop class="mr-auto rounded-lg px-4 py-2 text-sm text-red-700 hover:bg-red-50">Hentikan proses</button>
+                <button type="button" data-refresh-close class="rounded-lg border border-gray-200 px-4 py-2 text-sm hover:border-gray-300">Sembunyikan</button>
                 <button type="button" data-refresh-reload hidden class="rounded-lg bg-brand-600 px-4 py-2 text-sm text-white hover:bg-brand-700">Muat ulang halaman</button>
             </div>
         </div>

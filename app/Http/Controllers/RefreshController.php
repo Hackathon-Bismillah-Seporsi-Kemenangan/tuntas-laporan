@@ -18,16 +18,24 @@ class RefreshController extends Controller
         // The lock stops two clicks at the same moment from both dispatching a paid run.
         Cache::lock('refresh-data:dispatch', 10)->get(function () {
             if (! RefreshData::isRunning()) {
-                RefreshData::status(['state' => 'running', 'step' => 0, 'label' => 'Menunggu antrean', 'errors' => [], 'started_at' => now()->toIso8601String(), 'finished_at' => null]);
-                RefreshData::dispatch();
+                $runId = now()->toIso8601String();
+                RefreshData::status(['state' => 'running', 'step' => 0, 'label' => 'Menunggu antrean', 'errors' => [], 'pid' => null, 'started_at' => $runId, 'finished_at' => null]);
+                RefreshData::dispatch($runId);
             }
         });
 
-        return $request->expectsJson() ? response()->json(RefreshData::status()) : back();
+        return $request->expectsJson() ? response()->json(RefreshData::current()) : back();
     }
 
     public function show(): JsonResponse
     {
-        return response()->json(RefreshData::status());
+        return response()->json(RefreshData::current());
+    }
+
+    public function destroy(Request $request): JsonResponse|RedirectResponse
+    {
+        RefreshData::stop();
+
+        return $request->expectsJson() ? response()->json(RefreshData::current()) : back();
     }
 }
