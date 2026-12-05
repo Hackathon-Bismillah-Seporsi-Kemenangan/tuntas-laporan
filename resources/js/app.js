@@ -40,6 +40,9 @@ function initMap(element) {
     }).addTo(map);
 
     const layer = L.layerGroup().addTo(map);
+    const byKecamatan = Object.fromEntries(markers.map((marker) => [marker.kecamatan, marker]));
+    const scale = JSON.parse(document.querySelector('[data-density-scale]')?.dataset.densityScale ?? '[]');
+    let boundaries = null;
 
     const filterByKecamatan = (name) => {
         const url = new URL(element.dataset.clickUrl ?? window.location.href);
@@ -49,18 +52,53 @@ function initMap(element) {
         window.location.href = url;
     };
 
-    const render = (mode) => {
+    // "Kepadatan": kecamatan polygons colored by report count. Click filters the reports to that kecamatan.
+    const renderDensity = () => {
+        // The base map turns grey in this mode (.map-muted), so the oranges read cleanly; place names still show through the fill.
+        const style = (feature) => {
+            const total = byKecamatan[feature.properties.name]?.total ?? 0;
+
+            return { color: '#fff', weight: 1.5, opacity: 0.9, fillColor: total ? scale.findLast((step) => total >= step.min).color : '#fff7ed', fillOpacity: 0.8 };
+        };
+        const geo = L.geoJSON(boundaries, {
+            style,
+            onEachFeature: (feature, shape) => {
+                const name = feature.properties.name;
+                const marker = byKecamatan[name];
+                shape.bindTooltip(densityTooltip(name, marker), { sticky: true, direction: 'right', offset: [16, 0], className: 'density-tooltip' });
+                shape.on('mouseover', () => shape.setStyle({ weight: 2.5, color: '#9a3412' }).bringToFront());
+                shape.on('mouseout', () => geo.resetStyle(shape));
+                shape.on('click', () => filterByKecamatan(name));
+            },
+        });
+        geo.addTo(layer);
+    };
+
+    const render = async (mode) => {
+        if (mode === 'kepadatan') {
+            boundaries ??= await fetch(element.dataset.boundariesUrl).then((response) => response.json());
+        }
+
         layer.clearLayers();
+        element.classList.toggle('map-muted', mode === 'kepadatan');
+        document.querySelectorAll('[data-map-legend]').forEach((legend) => {
+            legend.hidden = legend.dataset.mapLegend !== mode;
+        });
+
+        if (mode === 'kepadatan') {
+            renderDensity();
+
+            return;
+        }
+
         markers.forEach((marker) => {
-            const shape = mode === 'kepadatan'
-                ? L.circle(marker.latlng, { radius: 1000 + marker.total * 500, color: marker.color, weight: 1, fillOpacity: 0.35 })
-                : L.marker(marker.latlng, {
-                    icon: L.divIcon({
-                        className: '',
-                        html: `<span class="map-marker" style="background:${marker.color}">${marker.total}</span>`,
-                        iconSize: [32, 32],
-                    }),
-                });
+            const shape = L.marker(marker.latlng, {
+                icon: L.divIcon({
+                    className: '',
+                    html: `<span class="map-marker" style="background:${marker.color}">${marker.total}</span>`,
+                    iconSize: [32, 32],
+                }),
+            });
             shape.bindTooltip(`${marker.kecamatan}: ${marker.total} laporan`);
 
             if (element.dataset.detailUrl) {
@@ -104,6 +142,17 @@ function initMap(element) {
             .setContent(document.getElementById('selected-popup').innerHTML)
             .openOn(map);
     }
+}
+
+// "Ambulu · 42 laporan / Terbanyak: Jalan & Jembatan". Built with textContent like reportPopup.
+function densityTooltip(name, marker) {
+    const box = document.createElement('div');
+    box.append(
+        Object.assign(document.createElement('p'), { className: 'text-sm text-gray-900', textContent: `${name} · ${marker?.total ?? 0} laporan` }),
+        Object.assign(document.createElement('p'), { className: 'mt-1 text-xs text-gray-600', textContent: marker ? `Terbanyak: ${marker.most_category}` : 'Belum ada laporan' }),
+    );
+
+    return box;
 }
 
 // Popup with the most urgent report of a kecamatan. Built with textContent: titles come from the LLM and must not be parsed as HTML.

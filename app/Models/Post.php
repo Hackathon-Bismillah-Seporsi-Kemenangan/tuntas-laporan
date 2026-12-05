@@ -69,7 +69,7 @@ class Post extends Model
     }
 
     /**
-     * One map marker per kecamatan: report count, highest urgency, and the most urgent report for the popup.
+     * One map marker per kecamatan: report count, highest urgency, most reported category, and the most urgent report for the popup.
      *
      * @param  Builder<Post>  $query
      * @return Collection<int, array<string, mixed>>
@@ -89,6 +89,7 @@ class Post extends Model
                 'total' => $posts->count(),
                 'color' => $posts->first()->urgency->hex(),
                 'latlng' => $coordinates[$kecamatan],
+                'most_category' => $posts->countBy(fn (Post $post) => $post->category->label())->sortDesc()->keys()->first(),
                 'top' => [
                     'id' => $posts->first()->id,
                     'title' => $posts->first()->title,

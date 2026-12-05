@@ -47,3 +47,20 @@
 .leaflet-top.leaflet-right {
     top: 64px;
 }
+
+.density-tooltip {
+    padding: 12px 16px;
+    border: 1px solid var(--color-gray-200);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+    font-family: var(--font-sans);
+}
+
+.density-tooltip::before {
+    display: none;
+}
+
+/* "Kepadatan" mode: grey base map so the choropleth colors stay clean. */
+.map-muted .leaflet-tile-pane {
+    filter: grayscale(1) contrast(0.7) brightness(1.12);
+}

@@ -23,7 +23,7 @@
 
         <section class="relative min-h-[480px] flex-1 bg-gray-100">
             <div id="map" class="absolute inset-0 z-0" data-markers='@json($markers)' data-kecamatan='@json(config('jember.kecamatan'))'
-                data-detail-url="{{ route('laporan.index') }}"></div>
+                data-detail-url="{{ route('laporan.index') }}" data-boundaries-url="{{ asset('geo/jember-kecamatan.geojson') }}"></div>
 
             @if ($withoutLocation)
                 <p class="absolute top-5 left-5 z-[400] flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-sm">
@@ -36,7 +36,7 @@
                 <button type="button" data-map-mode="kepadatan" aria-pressed="false" class="rounded-md px-3 py-1.5 aria-pressed:bg-brand-50 aria-pressed:text-brand-700">Kepadatan</button>
             </div>
 
-            <div class="absolute bottom-5 left-5 z-[400] rounded-lg border border-gray-200 bg-white p-4 text-xs shadow-sm">
+            <div data-map-legend="titik" class="absolute bottom-5 left-5 z-[400] rounded-lg border border-gray-200 bg-white p-4 text-xs shadow-sm">
                 <p class="mb-2 text-sm">Urgensi laporan</p>
                 <ul class="space-y-1.5">
                     @foreach (Urgency::cases() as $urgency)
@@ -45,6 +45,8 @@
                 </ul>
                 <p class="mt-2 max-w-36 text-[11px] text-gray-500">Titik = jumlah laporan per kecamatan, warna = urgensi tertinggi.</p>
             </div>
+
+            <x-density-legend />
 
             <button type="button" data-map-reset class="absolute right-5 bottom-8 z-[400] flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm shadow-sm hover:border-gray-300">
                 <x-icon name="maximize" /> Reset tampilan

@@ -80,6 +80,7 @@ it('shows the peta page with filtered markers', function () {
     expect($markers)->toHaveCount(1)
         ->and($markers[0]['kecamatan'])->toBe('Semboro')
         ->and($markers[0]['total'])->toBe(3)
+        ->and($markers[0]['most_category'])->toBe('Banjir & Bencana')
         ->and($markers[0]['top']['title'])->toBe('Air masuk rumah warga');
 });
 
@@ -106,4 +107,11 @@ it('lists issues and keeps status changes and notes as history', function () {
         ->assertDontSee('Jalan &amp; Jembatan di Ambulu', false);
 
     $this->post("/isu/{$flood->id}/catatan", [])->assertSessionHasErrors('body');
+});
+
+it('has a boundary for every kecamatan, named like the config', function () {
+    $boundaries = json_decode(file_get_contents(public_path('geo/jember-kecamatan.geojson')), true);
+
+    expect(collect($boundaries['features'])->pluck('properties.name')->sort()->values()->all())
+        ->toBe(collect(config('jember.kecamatan'))->keys()->sort()->values()->all());
 });
