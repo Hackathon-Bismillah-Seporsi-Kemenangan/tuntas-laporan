@@ -11,7 +11,7 @@ class PetaController extends Controller
     public function index(Request $request): View
     {
         $filters = $request->validate(LaporanController::filterRules());
-        $query = Post::applyFilters($filters);
+        $query = Post::approved()->applyFilters($filters);
 
         return view('peta.index', [
             'markers' => Post::kecamatanMarkers($query),

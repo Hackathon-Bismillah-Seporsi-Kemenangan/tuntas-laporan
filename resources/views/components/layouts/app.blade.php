@@ -1,4 +1,5 @@
 @props(['title' => null, 'reportCount' => null])
+@php($navItems = [['ringkasan.index', 'grid', 'Ringkasan'], ['laporan.index', 'messages', 'Laporan'], ['peta.index', 'map', 'Peta'], ['isu.index', 'layers', 'Isu'], ['review.index', 'shield-check', 'Tinjauan']])
 
 <x-layouts.base :title="$title">
     <div class="flex min-h-screen">
@@ -10,7 +11,7 @@
             <p class="mt-8 px-2 text-xs tracking-wide text-gray-500 uppercase">Pemkab Jember</p>
 
             <nav class="mt-4 space-y-1 text-sm">
-                @foreach ([['ringkasan.index', 'grid', 'Ringkasan'], ['laporan.index', 'messages', 'Laporan'], ['peta.index', 'map', 'Peta'], ['isu.index', 'layers', 'Isu']] as [$route, $icon, $label])
+                @foreach ($navItems as [$route, $icon, $label])
                     @php($active = request()->routeIs($route))
                     <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif
                         @class(['flex items-center gap-3 rounded-lg px-3 py-2.5', 'bg-brand-50 font-medium text-brand-700' => $active, 'text-gray-700 hover:bg-gray-50' => ! $active])>
@@ -53,6 +54,27 @@
         </aside>
 
         <main class="min-w-0 flex-1">
+            <header class="border-b border-gray-200 px-5 py-3 lg:hidden">
+                <div class="flex items-center justify-between gap-3">
+                    <a href="{{ route('ringkasan.index') }}" class="flex items-center gap-2 text-sm font-semibold">
+                        <span class="flex size-8 items-center justify-center rounded-lg bg-brand-600 text-white"><x-icon name="logo" /></span>
+                        Tuntas Laporan
+                    </a>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="rounded-lg px-3 py-2 text-xs text-gray-600 hover:bg-gray-50">Keluar</button>
+                    </form>
+                </div>
+                <nav aria-label="Navigasi utama" class="mt-3 flex flex-wrap gap-1 text-sm sm:flex-nowrap sm:overflow-x-auto">
+                    @foreach ($navItems as [$route, $icon, $label])
+                        @php($active = request()->routeIs($route))
+                        <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif
+                            @class(['flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2', 'bg-brand-50 font-medium text-brand-700' => $active, 'text-gray-700 hover:bg-gray-50' => ! $active])>
+                            <x-icon :name="$icon" class="size-4" /> {{ $label }}
+                        </a>
+                    @endforeach
+                </nav>
+            </header>
             {{ $slot }}
         </main>
     </div>

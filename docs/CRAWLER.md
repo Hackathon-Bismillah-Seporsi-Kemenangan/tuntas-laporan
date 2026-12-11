@@ -71,7 +71,7 @@ Every dashboard page has **Perbarui**. It queues job `App\Jobs\RefreshData`: `cr
 
 ## Classify Into Reports (local AI)
 
-Crawled rows are raw text. `pipeline:classify` turns them into dashboard reports (`posts`): complaint or not, title, category, urgency, kecamatan/desa, OPD.
+Crawled rows are raw text. `pipeline:classify` turns complaint candidates into `posts`: title, summary, category, urgency, kecamatan/desa, OPD. New and reclassified candidates enter the private **Tinjauan laporan** queue (`/tinjauan`) with `review_status = pending`. A logged-in staff member checks the masked source text, corrects fields if needed, and approves or rejects the candidate. Rejection requires a reason. Only approved reports appear in Ringkasan, Laporan, Peta, and Isu.
 
 1. Start an OpenAI-compatible LLM server. Either:
    - **LM Studio** on this Mac: load `qwen/qwen3.5-9b`, start the server. `.env`: `LLM_BASE_URL=http://127.0.0.1:1234/v1`, `LLM_MODEL=qwen/qwen3.5-9b`
@@ -85,7 +85,7 @@ php artisan pipeline:classify              # all rows with processed = false
 php artisan pipeline:classify --limit=20   # small test
 ```
 
-- At the end it runs `php artisan pipeline:cluster`: reports with the same category + kecamatan are grouped into one open issue (table `issues`, shown on the Isu page). Reports without kecamatan or in `lainnya` are not grouped.
+- At the end it runs `php artisan pipeline:cluster`, which groups **approved** reports with the same category + kecamatan into an open issue (table `issues`, shown on the Isu page). Approval also triggers clustering. Reports without kecamatan or in `lainnya` are not grouped.
 - Emoji and very short comments are skipped without calling the AI.
 - Usernames, phone numbers and NIK are masked before the AI sees the text and before it is saved in `posts`.
 - If LM Studio is down, the command stops and the rest stays `processed = false` for the next run.
@@ -117,7 +117,7 @@ GUI (TablePlus / DBeaver): `127.0.0.1:5432`, database `tuntas_laporan`.
 | `crawled_at` | When we fetched it |
 | `processed` | `false` until the AI pipeline handles it |
 
-Re-running is safe: the same post is not saved twice, only its likes/views/raw are refreshed.
+Re-running is safe: the same post is not saved twice. Metrik diperbarui tanpa mengulang klasifikasi jika teks tetap sama; jika teks berubah, postingan ditandai untuk klasifikasi ulang. Hasil teks yang sama dengan klasifikasi sebelumnya dapat dipakai dari `classification_cache` tanpa panggilan AI baru.
 
 ### Remember
 - **Data is only on the machine that ran the crawler.** `git push` shares code, not the database. To share data, export to `database/seed/*.jsonl` and commit that file.

@@ -56,12 +56,14 @@ class Issue extends Model
     #[Scope]
     protected function withStats(Builder $query, int $days): void
     {
-        $inPeriod = fn (Builder $q) => $q->when($days > 0, fn (Builder $q) => $q->where('posted_at', '>=', now()->subDays($days)));
+        $inPeriod = fn (Builder $q) => $q->approved()
+            ->when($days > 0, fn (Builder $q) => $q->where('posted_at', '>=', now()->subDays($days)));
 
         $query->whereHas('posts', $inPeriod)
             ->withCount(['posts as reports_count' => $inPeriod])
             ->withCount(['posts as platforms_count' => fn (Builder $q) => $inPeriod($q)->select(DB::raw('count(distinct platform)'))])
             ->withMax(['posts as max_urgency' => $inPeriod], 'urgency')
+            ->withMin(['posts as first_posted_at' => fn (Builder $q) => $q->approved()], 'posted_at')
             ->withMax(['posts as last_posted_at' => $inPeriod], 'posted_at')
             ->orderByDesc('max_urgency')
             ->orderByDesc('reports_count');

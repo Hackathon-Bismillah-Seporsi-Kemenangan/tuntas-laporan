@@ -80,9 +80,22 @@ it('keeps videos inside --days', function () {
 
 it('does not duplicate posts when crawled twice', function () {
     $this->artisan('crawl:tiktok')->assertSuccessful();
+    RawPost::query()->update(['processed' => true]);
     $this->artisan('crawl:tiktok')->assertSuccessful();
 
-    expect(RawPost::count())->toBe(2);
+    expect(RawPost::count())->toBe(2)
+        ->and(RawPost::where('processed', false)->count())->toBe(0);
+});
+
+it('marks edited text for classification again', function () {
+    RawPost::create(['platform' => 'tiktok', 'platform_post_id' => '7300000000000000001',
+        'media_type' => 'video', 'text' => 'Teks lama', 'processed' => true]);
+
+    $this->artisan('crawl:tiktok', ['--comments' => 0])->assertSuccessful();
+
+    $video = RawPost::sole();
+    expect($video->text)->toBe('Jalan di Ambulu rusak parah')
+        ->and($video->processed)->toBeFalse();
 });
 
 it('fails without an apify token', function () {

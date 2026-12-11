@@ -18,7 +18,7 @@ class RingkasanController extends Controller
         $filters = $request->validate(['hari' => ['nullable', Rule::in([7, 30])]]);
         $days = (int) ($filters['hari'] ?? 7);
         $since = now()->subDays($days - 1)->startOfDay();
-        $posts = Post::where('posted_at', '>=', $since);
+        $posts = Post::approved()->where('posted_at', '>=', $since);
 
         $issues = Issue::withStats($days)->where('status', '!=', PostStatus::Selesai)->get();
 
@@ -32,6 +32,7 @@ class RingkasanController extends Controller
 
         $total = (clone $posts)->count();
         $topCategory = (clone $posts)->select('category', DB::raw('count(*) as total'))->groupBy('category')->orderByDesc('total')->first();
+        $lastUpdated = Post::approved()->max('updated_at');
 
         return view('ringkasan.index', [
             'days' => $days,
@@ -44,7 +45,7 @@ class RingkasanController extends Controller
             'topCategory' => $topCategory?->category,
             'volume' => $volume,
             'markers' => Post::kecamatanMarkers(clone $posts),
-            'lastUpdated' => Post::max('updated_at') ? Carbon::parse(Post::max('updated_at')) : null,
+            'lastUpdated' => $lastUpdated ? Carbon::parse($lastUpdated) : null,
         ]);
     }
 }

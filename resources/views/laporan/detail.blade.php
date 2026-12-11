@@ -25,6 +25,13 @@
 
     <h3 class="mt-5 text-2xl leading-snug font-semibold">{{ $post->title }}</h3>
 
+    @if ($post->summary)
+        <section class="mt-4 text-sm">
+            <p class="text-gray-600">Ringkasan masalah</p>
+            <p class="mt-2 leading-relaxed">{{ $post->summary }}</p>
+        </section>
+    @endif
+
     <figure class="mt-5 rounded-lg bg-gray-50 p-4">
         <figcaption class="text-[11px] tracking-wide text-gray-500 uppercase">Teks asli · dianonimkan</figcaption>
         <blockquote class="mt-2 text-sm text-gray-800">“{{ $post->text_masked }}”</blockquote>

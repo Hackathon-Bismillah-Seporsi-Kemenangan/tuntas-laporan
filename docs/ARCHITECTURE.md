@@ -201,6 +201,10 @@ CREATE TABLE audit_log (           -- siapa membuka detail apa
 );
 ```
 
+**Implementasi Laravel saat ini:** migrasi di `database/migrations/` adalah sumber skema yang berjalan. `raw_posts.processed` menandai teks yang sudah ditangani; `pipeline:classify` hanya memilih baris dengan nilai `false`. Crawler mempertahankan nilai ini saat teks tidak berubah dan mengembalikannya ke `false` saat teks sumber diedit. `posts` menyimpan hanya kandidat keluhan, dengan `title`, `summary` bahasa Indonesia yang sudah disamarkan, dan `text_masked`. Kolom `summary` ditambahkan melalui migrasi `2026_12_11_031935_add_summary_to_posts_table.php`; baris lama dapat tetap `null` hingga diklasifikasi ulang. `classification_cache` menyimpan hasil AI berdasarkan hash dari prompt, skema output, teks yang sudah disamarkan, konteks komentar, dan tag lokasi. Baris baru dengan isi yang sama dapat memakai hasil tersebut tanpa memanggil AI lagi. Hasil re-klasifikasi memperbarui laporan lama; jika teks baru bukan keluhan, laporan lama dihapus.
+
+Migrasi `2026_12_11_060714_add_review_gate_to_posts_table.php` menambah `posts.review_status` (`pending`, `approved`, `rejected`; default `pending`), `reviewed_by` (FK `users`, nullable), `reviewed_at`, dan `review_note`. Migrasi menandai seluruh laporan yang sudah ada sebagai `approved` agar data demo tetap tampil. Kandidat baru dan hasil klasifikasi ulang kembali `pending`; riwayat tinjauan sebelumnya dikosongkan setelah teks sumber berubah. Hanya `approved` yang boleh dipakai oleh query Ringkasan, Laporan, Peta, Isu, pengelompokan isu, detail sumber, dan perubahan status tindak lanjut. Petugas login memproses kandidat lewat `GET /tinjauan` dan `PATCH /tinjauan/{post}`; persetujuan memicu `pipeline:cluster`. Alasan wajib untuk penolakan. Field koreksi dan catatan disamarkan sebelum disimpan; kategori, urgensi, kecamatan, dan OPD divalidasi terhadap daftar yang tersedia.
+
 ## 5. Kontrak Klasifikasi LLM
 
 Input berupa batch 10–20 postingan (teks sudah di-mask). Output berupa array JSON:

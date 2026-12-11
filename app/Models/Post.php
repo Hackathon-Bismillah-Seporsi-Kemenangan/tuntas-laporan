@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Category;
 use App\Enums\PostStatus;
+use App\Enums\ReviewStatus;
 use App\Enums\Urgency;
 use Database\Factories\PostFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -35,7 +36,9 @@ class Post extends Model
             'category' => Category::class,
             'urgency' => Urgency::class,
             'status' => PostStatus::class,
+            'review_status' => ReviewStatus::class,
             'posted_at' => 'datetime',
+            'reviewed_at' => 'datetime',
             'confidence' => 'float',
         ];
     }
@@ -54,6 +57,25 @@ class Post extends Model
     public function issue(): BelongsTo
     {
         return $this->belongsTo(Issue::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /**
+     * Reports approved for dashboard display.
+     *
+     * @param  Builder<Post>  $query
+     */
+    #[Scope]
+    protected function approved(Builder $query): void
+    {
+        $query->where('review_status', ReviewStatus::Approved);
     }
 
     /**

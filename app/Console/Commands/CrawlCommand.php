@@ -109,10 +109,24 @@ abstract class CrawlCommand extends Command
      */
     protected function store(Collection $rows): void
     {
-        $rows->chunk(500)->each(fn (Collection $chunk) => RawPost::upsert(
-            $chunk->values()->all(),
-            ['platform', 'platform_post_id'],
-            ['likes', 'comments', 'shares', 'views', 'raw'],
-        ));
+        $rows->chunk(500)->each(function (Collection $chunk) {
+            $existing = RawPost::where('platform', $chunk->first()['platform'])
+                ->whereIn('platform_post_id', $chunk->pluck('platform_post_id'))
+                ->get(['platform_post_id', 'text', 'processed'])
+                ->keyBy('platform_post_id');
+
+            $updated = $chunk->map(function (array $row) use ($existing) {
+                $previous = $existing->get($row['platform_post_id']);
+
+                // shortcut: parent edits do not requeue existing comments; add child invalidation if their context changes often.
+                return [
+                    ...$row,
+                    'processed' => $previous && $previous->text === $row['text'] ? $previous->processed : false,
+                ];
+            });
+
+            RawPost::upsert($updated->all(), ['platform', 'platform_post_id'],
+                ['text', 'processed', 'likes', 'comments', 'shares', 'views', 'raw']);
+        });
     }
 }

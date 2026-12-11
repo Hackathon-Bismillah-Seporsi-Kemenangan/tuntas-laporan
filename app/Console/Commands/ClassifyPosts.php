@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\Category;
 use App\Enums\PostStatus;
+use App\Enums\ReviewStatus;
 use App\Enums\Urgency;
 use App\Jobs\RefreshData;
 use App\Models\Post;
@@ -39,6 +40,7 @@ class ClassifyPosts extends Command
         $pending = RawPost::where('processed', false)->orderBy('id')->when($limit > 0, fn ($q) => $q->limit($limit))->get();
         $parents = RawPost::whereIn('platform_post_id', $pending->pluck('parent_post_id')->filter())->get()->keyBy(fn (RawPost $p) => $p->platform.':'.$p->platform_post_id);
         [$system, $schema] = [$this->systemPrompt(), $this->schema()];
+        $cacheVersion = hash('sha256', $system.json_encode($schema));
         $stats = ['complaints' => 0, 'skipped' => 0, 'not_complaint' => 0, 'missing' => 0];
 
         // Emoji-only and very short texts carry no complaint; skip them without an LLM call.
@@ -61,8 +63,14 @@ class ClassifyPosts extends Command
                 break;
             }
 
+            $keys = $batch->mapWithKeys(fn (RawPost $raw) => [$raw->id => $this->cacheKey($raw, $parents, $cacheVersion)]);
+            $cached = DB::table('classification_cache')->whereIn('key', $keys->values()->unique()->all())
+                ->pluck('result', 'key')->map(fn (string $json) => json_decode($json, true))->filter(fn ($result) => is_array($result));
+            $uncached = $batch->filter(fn (RawPost $raw) => ! $cached->has($keys[$raw->id]))
+                ->unique(fn (RawPost $raw) => $keys[$raw->id]);
+
             try {
-                $results = collect($llm->json($system, $this->userPrompt($batch, $parents), $schema)['items'] ?? [])->keyBy('id');
+                $llmResults = $uncached->isEmpty() ? collect() : collect($llm->json($system, $this->userPrompt($uncached, $parents), $schema)['items'] ?? [])->keyBy('id');
             } catch (Throwable $e) {
                 $bar->clear();
                 $this->error('LLM call failed, stopping. Unprocessed posts stay pending: '.$e->getMessage());
@@ -71,9 +79,23 @@ class ClassifyPosts extends Command
                 return self::FAILURE;
             }
 
-            DB::transaction(function () use ($batch, $results, &$stats) {
+            $newResults = $uncached->mapWithKeys(function (RawPost $raw) use ($keys, $llmResults) {
+                $result = $llmResults->get($raw->id);
+
+                return is_array($result) && is_bool($result['is_complaint'] ?? null)
+                    ? [$keys[$raw->id] => $this->cacheResult($result)] : [];
+            });
+
+            DB::transaction(function () use ($batch, $keys, $cached, $newResults, &$stats) {
+                if ($newResults->isNotEmpty()) {
+                    DB::table('classification_cache')->insertOrIgnore($newResults
+                        ->map(fn (array $result, string $key) => ['key' => $key, 'result' => json_encode($result)])
+                        ->values()->all());
+                }
+
                 foreach ($batch as $raw) {
-                    $result = $results->get($raw->id);
+                    $key = $keys[$raw->id];
+                    $result = $cached->get($key) ?? $newResults->get($key);
 
                     if (! $result) {
                         $stats['missing']++;
@@ -82,9 +104,20 @@ class ClassifyPosts extends Command
                     }
 
                     if ($result['is_complaint'] ?? false) {
-                        Post::create($this->post($raw, $result));
+                        $attributes = $this->post($raw, $result);
+                        $existing = Post::where('raw_post_id', $raw->id)->first();
+
+                        if ($existing) {
+                            unset($attributes['status']);
+                            $existing->update([...$attributes, 'issue_id' => null, 'reviewed_by' => null,
+                                'reviewed_at' => null, 'review_note' => null]);
+                        } else {
+                            Post::create($attributes);
+                        }
+
                         $stats['complaints']++;
                     } else {
+                        Post::where('raw_post_id', $raw->id)->delete();
                         $stats['not_complaint']++;
                     }
 
@@ -120,10 +153,12 @@ class ClassifyPosts extends Command
             'platform' => $raw->platform,
             'author_hash' => Privacy::authorHash($raw->author_handle),
             'title' => Str::limit(Privacy::mask(filled($result['title'] ?? null) ? $result['title'] : $text), 150),
+            'summary' => Str::limit(Privacy::mask(filled($result['summary'] ?? null) ? $result['summary'] : ($result['title'] ?? $text)), 500),
             'text_masked' => $text,
             'category' => Category::tryFrom((string) ($result['category'] ?? '')) ?? Category::Lainnya,
             'urgency' => Urgency::tryFrom((int) ($result['urgency'] ?? 0)) ?? Urgency::Sedang,
             'status' => PostStatus::Baru,
+            'review_status' => ReviewStatus::Pending,
             'kecamatan' => $kecamatan,
             'desa' => $desa,
             'location_precision' => $kecamatan ? ($desa ? 'desa' : 'kecamatan') : null,
@@ -145,20 +180,61 @@ class ClassifyPosts extends Command
     }
 
     /**
-     * @param  Collection<int, RawPost>  $batch
      * @param  Collection<string, RawPost>  $parents
      */
-    private function userPrompt(Collection $batch, Collection $parents): string
+    private function cacheKey(RawPost $raw, Collection $parents, string $version): string
     {
-        $items = $batch->map(fn (RawPost $raw) => array_filter([
+        $input = $this->classificationInput($raw, $parents);
+        unset($input['id']);
+
+        return hash('sha256', $version.json_encode($input, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+    }
+
+    /**
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    private function cacheResult(array $result): array
+    {
+        return [
+            'is_complaint' => $result['is_complaint'],
+            'title' => Privacy::mask(is_string($result['title'] ?? null) ? $result['title'] : null),
+            'summary' => Privacy::mask(is_string($result['summary'] ?? null) ? $result['summary'] : null),
+            'category' => is_string($result['category'] ?? null) ? $result['category'] : null,
+            'urgency' => is_numeric($result['urgency'] ?? null) ? (int) $result['urgency'] : null,
+            'kecamatan' => is_string($result['kecamatan'] ?? null) ? $result['kecamatan'] : null,
+            'desa' => is_string($result['desa'] ?? null) ? $result['desa'] : null,
+            'opd' => is_string($result['opd'] ?? null) ? $result['opd'] : null,
+            'confidence' => $result['confidence'] ?? null,
+        ];
+    }
+
+    /**
+     * @param  Collection<string, RawPost>  $parents
+     * @return array<string, mixed>
+     */
+    private function classificationInput(RawPost $raw, Collection $parents): array
+    {
+        $location = $raw->raw['locationMeta']['address'] ?? $raw->raw['locationName'] ?? null;
+
+        return array_filter([
             'id' => $raw->id,
             'jenis' => $raw->media_type === 'comment' ? 'komentar' : 'postingan',
             'teks' => Str::limit(Privacy::mask($raw->text), 1000),
             'konteks' => $raw->parent_post_id
                 ? Str::limit(Privacy::mask($parents->get($raw->platform.':'.$raw->parent_post_id)?->text), 300)
                 : null,
-            'lokasi_tag' => $raw->raw['locationMeta']['address'] ?? $raw->raw['locationName'] ?? null,
-        ]))->values();
+            'lokasi_tag' => Privacy::mask(is_string($location) ? $location : null),
+        ]);
+    }
+
+    /**
+     * @param  Collection<int, RawPost>  $batch
+     * @param  Collection<string, RawPost>  $parents
+     */
+    private function userPrompt(Collection $batch, Collection $parents): string
+    {
+        $items = $batch->map(fn (RawPost $raw) => $this->classificationInput($raw, $parents))->values();
 
         return "Klasifikasikan item berikut:\n".json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
     }
@@ -181,6 +257,7 @@ class ClassifyPosts extends Command
                             'id' => ['type' => 'integer'],
                             'is_complaint' => ['type' => 'boolean'],
                             'title' => ['type' => 'string'],
+                            'summary' => ['type' => 'string'],
                             'category' => ['type' => 'string', 'enum' => array_column(Category::cases(), 'value')],
                             'urgency' => ['type' => 'integer', 'enum' => array_column(Urgency::cases(), 'value')],
                             'kecamatan' => $nullableEnum(array_keys(config('jember.kecamatan'))),
@@ -188,7 +265,7 @@ class ClassifyPosts extends Command
                             'opd' => $nullableEnum(config('jember.opd')),
                             'confidence' => ['type' => 'number'],
                         ],
-                        'required' => ['id', 'is_complaint', 'title', 'category', 'urgency', 'kecamatan', 'desa', 'opd', 'confidence'],
+                        'required' => ['id', 'is_complaint', 'title', 'summary', 'category', 'urgency', 'kecamatan', 'desa', 'opd', 'confidence'],
                     ],
                 ],
             ],

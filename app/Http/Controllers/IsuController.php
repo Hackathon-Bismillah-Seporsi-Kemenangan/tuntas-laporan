@@ -43,7 +43,7 @@ class IsuController extends Controller
             'issues' => $issues,
             'selected' => $selected,
             // The most urgent, then most liked report as the example quote.
-            'example' => $selected?->posts()->orderByDesc('urgency')->orderByDesc('likes')->first(),
+            'example' => $selected?->posts()->approved()->orderByDesc('urgency')->orderByDesc('likes')->first(),
             'active' => $active,
             'urgentCount' => $active->where('max_urgency', '>=', 4)->count(),
             'doneCount' => $all->where('status', PostStatus::Selesai)->count(),

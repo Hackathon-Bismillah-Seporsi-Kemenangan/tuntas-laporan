@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\Category;
 use App\Enums\PostStatus;
+use App\Enums\ReviewStatus;
 use App\Enums\Urgency;
 use App\Models\Post;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -28,6 +29,8 @@ class PostFactory extends Factory
             'category' => fake()->randomElement(Category::cases()),
             'urgency' => fake()->randomElement(Urgency::cases()),
             'status' => PostStatus::Baru,
+            // Dashboard fixtures represent reports that staff already reviewed.
+            'review_status' => ReviewStatus::Approved,
             'kecamatan' => fake()->randomElement(array_keys(config('jember.kecamatan'))),
             'desa' => null,
             'location_precision' => 'kecamatan',

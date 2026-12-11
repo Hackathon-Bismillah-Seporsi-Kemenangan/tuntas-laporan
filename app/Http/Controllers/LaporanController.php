@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Category;
 use App\Enums\PostStatus;
+use App\Enums\ReviewStatus;
 use App\Enums\Urgency;
 use App\Models\Post;
 use Illuminate\Http\RedirectResponse;
@@ -21,7 +22,7 @@ class LaporanController extends Controller
             'laporan' => ['nullable', 'integer'],
         ]);
 
-        $query = Post::applyFilters($filters);
+        $query = Post::approved()->applyFilters($filters);
 
         $posts = (clone $query)
             ->when(($filters['urut'] ?? 'mendesak') === 'mendesak', fn ($q) => $q->orderByDesc('urgency'))
@@ -31,14 +32,14 @@ class LaporanController extends Controller
 
         $markers = Post::kecamatanMarkers($query);
 
-        $selected = isset($filters['laporan']) ? Post::with('rawPost:id,url')->find($filters['laporan']) : null;
+        $selected = isset($filters['laporan']) ? Post::approved()->with('rawPost:id,url')->find($filters['laporan']) : null;
 
         return view('laporan.index', [
             'posts' => $posts,
             'markers' => $markers,
             'selected' => $selected,
             'withoutLocation' => (clone $query)->whereNull('kecamatan')->count(),
-            'lastUpdated' => Post::max('updated_at'),
+            'lastUpdated' => Post::approved()->max('updated_at'),
             'filters' => $filters,
         ]);
     }
@@ -63,6 +64,7 @@ class LaporanController extends Controller
 
     public function updateStatus(Request $request, Post $post): RedirectResponse
     {
+        abort_unless($post->review_status === ReviewStatus::Approved, 404);
         $validated = $request->validate(['status' => ['required', Rule::enum(PostStatus::class)]]);
 
         $post->update($validated);
@@ -75,6 +77,7 @@ class LaporanController extends Controller
      */
     public function source(Post $post): RedirectResponse
     {
+        abort_unless($post->review_status === ReviewStatus::Approved, 404);
         abort_unless($post->rawPost?->url, 404);
 
         return redirect()->away($post->rawPost->url);

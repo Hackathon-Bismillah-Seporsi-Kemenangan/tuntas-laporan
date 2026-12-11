@@ -115,7 +115,7 @@
                         <p class="text-xs text-gray-500">OPD terkait</p>
                         <p class="mt-2">{{ $selected->opd ?? 'Belum ditentukan' }}</p>
                         <p class="mt-2 text-xs text-gray-500">
-                            Pertama terdeteksi {{ $selected->posts()->min('posted_at') ? \Illuminate\Support\Carbon::parse($selected->posts()->min('posted_at'))->timezone('Asia/Jakarta')->translatedFormat('j M') : '-' }}
+                            Pertama terdeteksi {{ $selected->first_posted_at ? \Illuminate\Support\Carbon::parse($selected->first_posted_at)->timezone('Asia/Jakarta')->translatedFormat('j M') : '-' }}
                             · diperbarui {{ \Illuminate\Support\Carbon::parse($selected->last_posted_at)->timezone('Asia/Jakarta')->translatedFormat('j M') }}
                         </p>
                     </div>

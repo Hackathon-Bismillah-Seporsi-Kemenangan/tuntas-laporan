@@ -20,7 +20,7 @@ class ClusterPosts extends Command
     public function handle(): int
     {
         // shortcut: groups by category + kecamatan only; similar reports in different words are not merged by meaning. Upgrade to embeddings when one kecamatan has several distinct problems of one category.
-        $posts = Post::whereNull('issue_id')
+        $posts = Post::approved()->whereNull('issue_id')
             ->whereNotNull('kecamatan')
             ->where('category', '!=', Category::Lainnya)
             ->orderBy('posted_at')

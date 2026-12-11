@@ -58,7 +58,7 @@ Konteks Jember menambah tantangan: warga **Pandalungan** menulis dalam campuran 
 ### Solusi
 
 1. **Kumpulkan.** Crawler mengambil postingan dan komentar publik dari TikTok, Instagram, dan Threads.
-2. **Pahami.** AI membaca setiap postingan dan menentukan: keluhan atau bukan, kategori, tingkat urgensi, kecamatan, desa, dan OPD terkait.
+2. **Pahami.** AI membaca setiap postingan, menulis ringkasan yang mudah dipahami, lalu menentukan: keluhan atau bukan, kategori, tingkat urgensi, kecamatan, desa, dan OPD terkait.
 3. **Kelompokkan.** Laporan dengan kategori dan kecamatan yang sama digabung menjadi satu **isu**.
 4. **Tindak lanjuti.** Staf mengubah status laporan (baru → diteruskan → ditangani → selesai) dan menulis catatan per isu.
 
@@ -121,9 +121,10 @@ flowchart TD
     C --> D[AI lokal Qwen 3.5<br/>klasifikasi]
     D -->|bukan keluhan| X[Diabaikan]
     D -->|keluhan| E[(posts<br/>penulis di-hash)]
-    E --> F[Kelompokkan per<br/>kategori + kecamatan]
+    E --> I[Tinjauan petugas<br/>koreksi, setujui, atau tolak]
+    I -->|disetujui| F[Kelompokkan per<br/>kategori + kecamatan]
     F --> G[(issues)]
-    E --> H[Dashboard]
+    I -->|disetujui| H[Dashboard]
     G --> H
 ```
 
@@ -133,7 +134,8 @@ flowchart TD
 2. Teks yang terlalu pendek atau hanya emoji langsung dilewati tanpa memanggil AI, untuk menghemat waktu.
 3. Data pribadi (username, nomor HP, NIK) disensor **sebelum** teks dikirim ke AI.
 4. AI mengembalikan jawaban dalam format JSON yang dikunci skemanya. Nilai di luar daftar resmi (misalnya nama kecamatan yang salah) otomatis diganti nilai aman, jadi proses tidak pernah berhenti karena jawaban AI yang aneh.
-5. Laporan dikelompokkan menjadi isu dan dashboard langsung terbarui.
+5. Keluhan baru masuk ke **Tinjauan laporan**, diurutkan menurut urgensi. Petugas memeriksa teks yang sudah disamarkan, memperbaiki hasil AI bila perlu, lalu menyetujui atau menolak dengan alasan.
+6. Hanya laporan yang disetujui masuk ke dashboard dan dikelompokkan menjadi isu. Laporan lama yang sudah tampil tetap disetujui saat migrasi dijalankan.
 
 ## 5. Teknologi
 

@@ -59,12 +59,14 @@ it('counts reports without location for the map', function () {
 
 it('shows the detail panel without exposing the source url', function () {
     $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => '1', 'url' => 'https://www.tiktok.com/@warga/video/1']);
-    $post = Post::factory()->create(['raw_post_id' => $raw->id, 'text_masked' => 'Jalan bolong parah']);
+    $post = Post::factory()->create(['raw_post_id' => $raw->id, 'text_masked' => 'Jalan bolong parah',
+        'summary' => 'Warga melaporkan jalan berlubang yang perlu diperbaiki.']);
 
     $this->get("/laporan?laporan={$post->id}")
         ->assertOk()
         ->assertSee('Detail laporan')
         ->assertSee('Jalan bolong parah')
+        ->assertSee('Warga melaporkan jalan berlubang yang perlu diperbaiki.')
         ->assertSee(route('laporan.source', $post))
         ->assertDontSee('@warga');
 });

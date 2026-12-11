@@ -1,9 +1,12 @@
 <?php
 
 use App\Enums\Category;
+use App\Enums\PostStatus;
+use App\Enums\ReviewStatus;
 use App\Enums\Urgency;
 use App\Models\Post;
 use App\Models\RawPost;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 
@@ -27,8 +30,10 @@ function llmReturns(array $items): void
 }
 
 it('stores complaints with masked text and validated fields', function () {
+    $this->video->update(['raw' => ['locationName' => 'dekat @warga 081234567890']]);
     llmReturns([
-        ['id' => test()->video->id, 'is_complaint' => true, 'title' => 'Jalan berlubang di depan SMP 2 Tanggul', 'category' => 'jalan_jembatan',
+        ['id' => test()->video->id, 'is_complaint' => true, 'title' => 'Jalan berlubang di depan SMP 2 Tanggul',
+            'summary' => 'Warga @warga melaporkan jalan berlubang. Hubungi 081234567890.', 'category' => 'jalan_jembatan',
             'urgency' => 4, 'kecamatan' => 'tanggul', 'desa' => null, 'opd' => 'Dinas PU Bina Marga dan Sumber Daya Air', 'confidence' => 0.9],
         ['id' => test()->comment->id, 'is_complaint' => false, 'title' => '', 'category' => 'lainnya', 'urgency' => 1,
             'kecamatan' => null, 'desa' => null, 'opd' => null, 'confidence' => 0.5],
@@ -42,16 +47,92 @@ it('stores complaints with masked text and validated fields', function () {
         ->and($post->urgency)->toBe(Urgency::Tinggi)
         ->and($post->kecamatan)->toBe('Tanggul')
         ->and($post->text_masked)->toBe('Jalan depan SMP 2 Tanggul bolong parah, hubungi @[pengguna] [nomor HP]')
+        ->and($post->summary)->toBe('Warga @[pengguna] melaporkan jalan berlubang. Hubungi [nomor HP].')
         ->and($post->author_hash)->toBe(hash('sha256', 'test-salt|warga'))
         ->and($post->likes)->toBe(120);
+    expect($post->review_status)->toBe(ReviewStatus::Pending)
+        ->and($post->issue_id)->toBeNull();
 
     expect(RawPost::where('processed', false)->count())->toBe(0);
 
     // The emoji comment never reaches the LLM; the video goes alone, the comment with its video as context.
     Http::assertSentCount(2);
     Http::assertSent(fn ($request) => ! str_contains($request['messages'][1]['content'], '❤️')
+        && ! str_contains($request['messages'][1]['content'], '@warga')
+        && ! str_contains($request['messages'][1]['content'], '081234567890')
         && str_contains($request['messages'][1]['content'], '"konteks": "Jalan depan SMP 2 Tanggul')
         && ($request['reasoning_effort'] ?? null) === 'none');
+
+    $this->artisan('pipeline:classify')->assertSuccessful();
+    Http::assertSentCount(2);
+    expect(Post::count())->toBe(1);
+});
+
+it('classifies a new raw post while leaving previously processed text alone', function () {
+    $this->video->update(['processed' => true]);
+    $this->comment->update(['processed' => true]);
+    $new = RawPost::create(['platform' => 'threads', 'platform_post_id' => 'new-1', 'media_type' => 'text',
+        'text' => 'Air bersih di Kaliwates tidak mengalir sejak kemarin.']);
+    llmReturns([['id' => $new->id, 'is_complaint' => true, 'title' => 'Air bersih tidak mengalir',
+        'summary' => 'Warga melaporkan air bersih di Kaliwates tidak mengalir sejak kemarin.',
+        'category' => 'air_bersih', 'urgency' => 3, 'kecamatan' => 'Kaliwates', 'desa' => null,
+        'opd' => null, 'confidence' => 0.8]]);
+
+    $this->artisan('pipeline:classify')->assertSuccessful();
+
+    expect(Post::sole()->raw_post_id)->toBe($new->id);
+    Http::assertSentCount(1);
+});
+
+it('reuses a classification for identical masked text from a different author', function () {
+    $this->comment->update(['processed' => true]);
+    $copy = RawPost::create(['platform' => 'instagram', 'platform_post_id' => 'copy-1', 'author_handle' => 'orang_lain',
+        'media_type' => 'video', 'text' => $this->video->text]);
+    llmReturns([['id' => $this->video->id, 'is_complaint' => true, 'title' => 'Jalan berlubang di Tanggul',
+        'summary' => 'Warga melaporkan jalan berlubang di Tanggul.', 'category' => 'jalan_jembatan',
+        'urgency' => 4, 'kecamatan' => 'Tanggul', 'desa' => null, 'opd' => null, 'confidence' => 0.9]]);
+
+    $this->artisan('pipeline:classify')->assertSuccessful();
+
+    expect(Post::count())->toBe(2);
+    expect(Post::where('raw_post_id', $copy->id)->sole()->author_hash)->toBe(hash('sha256', 'test-salt|orang_lain'));
+    Http::assertSentCount(1);
+});
+
+it('updates a reclassified report without resetting its follow-up status', function () {
+    $this->comment->update(['processed' => true]);
+    $this->video->update(['text' => 'Air bersih di Tanggul mati sejak kemarin.']);
+    $reviewer = User::factory()->create();
+    $old = Post::factory()->create(['raw_post_id' => $this->video->id, 'title' => 'Jalan rusak',
+        'category' => Category::JalanJembatan, 'status' => PostStatus::Ditangani,
+        'reviewed_by' => $reviewer->id, 'reviewed_at' => now(), 'review_note' => 'Tinjauan lama']);
+    llmReturns([['id' => $this->video->id, 'is_complaint' => true, 'title' => 'Air bersih mati di Tanggul',
+        'summary' => 'Warga melaporkan air bersih tidak mengalir sejak kemarin.', 'category' => 'air_bersih',
+        'urgency' => 3, 'kecamatan' => 'Tanggul', 'desa' => null, 'opd' => null, 'confidence' => 0.9]]);
+
+    $this->artisan('pipeline:classify')->assertSuccessful();
+
+    expect(Post::count())->toBe(1);
+    expect($old->fresh()->title)->toBe('Air bersih mati di Tanggul')
+        ->and($old->fresh()->category)->toBe(Category::AirBersih)
+        ->and($old->fresh()->status)->toBe(PostStatus::Ditangani)
+        ->and($old->fresh()->review_status)->toBe(ReviewStatus::Pending)
+        ->and($old->fresh()->reviewed_by)->toBeNull()
+        ->and($old->fresh()->reviewed_at)->toBeNull()
+        ->and($old->fresh()->review_note)->toBeNull();
+});
+
+it('removes a previous report when edited text is no longer a complaint', function () {
+    $this->comment->update(['processed' => true]);
+    Post::factory()->create(['raw_post_id' => $this->video->id]);
+    llmReturns([['id' => $this->video->id, 'is_complaint' => false, 'title' => '', 'summary' => '',
+        'category' => 'lainnya', 'urgency' => 1, 'kecamatan' => null, 'desa' => null,
+        'opd' => null, 'confidence' => 0.9]]);
+
+    $this->artisan('pipeline:classify')->assertSuccessful();
+
+    expect(Post::count())->toBe(0)
+        ->and($this->video->fresh()->processed)->toBeTrue();
 });
 
 it('falls back on values outside the allowed lists', function () {
@@ -85,6 +166,17 @@ it('keeps posts pending when the LLM leaves them out', function () {
 
     expect(RawPost::where('processed', false)->count())->toBe(2)
         ->and(Post::count())->toBe(0);
+});
+
+it('keeps text pending when the LLM returns an invalid complaint flag', function () {
+    $this->comment->update(['processed' => true]);
+    Post::factory()->create(['raw_post_id' => $this->video->id]);
+    llmReturns([['id' => $this->video->id, 'is_complaint' => 'false']]);
+
+    $this->artisan('pipeline:classify')->assertSuccessful();
+
+    expect($this->video->fresh()->processed)->toBeFalse()
+        ->and(Post::count())->toBe(1);
 });
 
 it('refuses to run without a hash salt', function () {

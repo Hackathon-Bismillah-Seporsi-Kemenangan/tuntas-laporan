@@ -5,6 +5,7 @@ use App\Http\Controllers\IsuController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\PetaController;
 use App\Http\Controllers\RefreshController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\RingkasanController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,6 +19,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/ringkasan', [RingkasanController::class, 'index'])->name('ringkasan.index');
     Route::get('/peta', [PetaController::class, 'index'])->name('peta.index');
     Route::get('/isu', [IsuController::class, 'index'])->name('isu.index');
+    Route::get('/tinjauan', [ReviewController::class, 'index'])->name('review.index');
+    Route::patch('/tinjauan/{post}', [ReviewController::class, 'update'])->name('review.update');
     Route::post('/isu/{issue}/catatan', [IsuController::class, 'storeNote'])->name('isu.notes.store');
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
     Route::patch('/laporan/{post}/status', [LaporanController::class, 'updateStatus'])->name('laporan.status');
