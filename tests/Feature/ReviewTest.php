@@ -54,6 +54,46 @@ it('shows a private review queue ordered by urgency without exposing author iden
         ->assertDontSee('warga_rahasia');
 });
 
+it('shows video attention counts to help staff review a candidate', function () {
+    $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'video-1',
+        'author_handle' => 'warga_rahasia', 'media_type' => 'video',
+        'views' => 12_000, 'likes' => 500, 'comments' => 25, 'shares' => 31]);
+    Post::factory()->create(['raw_post_id' => $raw->id, 'review_status' => ReviewStatus::Pending]);
+
+    $this->get('/tinjauan')->assertOk()
+        ->assertSee('12.000 tayangan · 500 suka · 25 komentar · 31 dibagikan')
+        ->assertDontSee('warga_rahasia');
+});
+
+it('does not allow staff to approve a video before it has enough attention', function () {
+    $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'quiet-video',
+        'media_type' => 'video', 'views' => 500, 'comments' => 2, 'shares' => 1]);
+    $post = Post::factory()->create(['raw_post_id' => $raw->id, 'review_status' => ReviewStatus::Pending,
+        'kecamatan' => null, 'location_precision' => null]);
+
+    $this->patch(route('review.update', $post), ['decision' => 'approved'])
+        ->assertSessionHasErrors('decision');
+    expect($post->fresh()->review_status)->toBe(ReviewStatus::Pending);
+
+    $raw->update(['likes' => 500]);
+    $this->patch(route('review.update', $post), ['decision' => 'approved'])
+        ->assertRedirect(route('review.index'));
+    expect($post->fresh()->review_status)->toBe(ReviewStatus::Approved);
+});
+
+it('places widely discussed video candidates above ordinary reports in the review queue', function () {
+    Post::factory()->create(['title' => 'Laporan biasa mendesak', 'urgency' => Urgency::Darurat,
+        'review_status' => ReviewStatus::Pending, 'posted_at' => now()]);
+    $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'liked-video',
+        'media_type' => 'video', 'views' => 100, 'likes' => 500, 'comments' => 2, 'shares' => 1]);
+    Post::factory()->create(['raw_post_id' => $raw->id, 'title' => 'Video banyak disukai',
+        'urgency' => Urgency::Rendah, 'review_status' => ReviewStatus::Pending, 'posted_at' => now()->subDay()]);
+
+    $this->get('/tinjauan')->assertOk()
+        ->assertSeeInOrder(['Video banyak disukai', 'Laporan biasa mendesak'])
+        ->assertSee('Video ramai dibahas');
+});
+
 it('approves a corrected report, records the reviewer, and publishes it to the dashboard', function () {
     $post = Post::factory()->create(['title' => 'Air mati', 'review_status' => ReviewStatus::Pending,
         'category' => Category::Lainnya, 'kecamatan' => null, 'location_precision' => null,

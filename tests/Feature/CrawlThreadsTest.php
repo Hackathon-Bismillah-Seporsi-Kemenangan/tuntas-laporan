@@ -29,19 +29,22 @@ beforeEach(function () {
     config(['services.apify.token' => 'test-token']);
     Http::preventStrayRequests();
 
+    $this->threadsPosts = [
+        threadsPost(),
+        threadsPost(['post_code' => 'NoReplies01', 'post_url' => 'https://www.threads.com/@infojember/post/NoReplies01', 'reply_count' => 0]),
+    ];
+    $this->threadReplies = [
+        // The actor repeats the original post; it has no reply_id and must not be stored as a reply.
+        ['item_type' => 'original_post', 'post_code' => 'Dfy48HfkxJA', 'reply_id' => null, 'source_post_url' => 'https://www.threads.com/@dwiwilis24/post/Dfy48HfkxJA', 'text_content' => 'Jember badai 🥲'],
+        ['item_type' => 'reply', 'reply_id' => 'Dfy5XP5k8Ua', 'reply_url' => 'https://www.threads.com/@dinavers._/post/Dfy5XP5k8Ua',
+            'source_post_url' => 'https://www.threads.com/@dwiwilis24/post/Dfy48HfkxJA', 'author_username' => 'dinavers._',
+            'text_content' => 'Tau pohon gede yang di semanggi, roboh jebol seakar akarnya', 'created_at' => '2026-11-16T09:30:12.000Z', 'like_count' => 15, 'reply_count' => 1],
+    ];
+
     Http::fake([
         // Search and profile runs both return the same post, plus one without replies.
-        'api.apify.com/v2/acts/futurizerush~meta-threads-scraper/*' => Http::response([
-            threadsPost(),
-            threadsPost(['post_code' => 'NoReplies01', 'post_url' => 'https://www.threads.com/@infojember/post/NoReplies01', 'reply_count' => 0]),
-        ]),
-        'api.apify.com/v2/acts/futurizerush~threads-replies-scraper/*' => Http::response([
-            // The actor repeats the original post; it has no reply_id and must not be stored as a reply.
-            ['item_type' => 'original_post', 'post_code' => 'Dfy48HfkxJA', 'reply_id' => null, 'source_post_url' => 'https://www.threads.com/@dwiwilis24/post/Dfy48HfkxJA', 'text_content' => 'Jember badai 🥲'],
-            ['item_type' => 'reply', 'reply_id' => 'Dfy5XP5k8Ua', 'reply_url' => 'https://www.threads.com/@dinavers._/post/Dfy5XP5k8Ua',
-                'source_post_url' => 'https://www.threads.com/@dwiwilis24/post/Dfy48HfkxJA', 'author_username' => 'dinavers._',
-                'text_content' => 'Tau pohon gede yang di semanggi, roboh jebol seakar akarnya', 'created_at' => '2026-11-16T09:30:12.000Z', 'like_count' => 15, 'reply_count' => 1],
-        ]),
+        'api.apify.com/v2/acts/futurizerush~meta-threads-scraper/*' => fn () => Http::response($this->threadsPosts),
+        'api.apify.com/v2/acts/futurizerush~threads-replies-scraper/*' => fn () => Http::response($this->threadReplies),
     ]);
 });
 
@@ -72,6 +75,27 @@ it('stores threads posts and replies in raw_posts', function () {
         && $request['max_replies'] === 20);
     Http::assertSent(fn (Request $request) => ($request['mode'] ?? null) === 'search' && $request['keywords'] === ['jember'] && $request['search_filter'] === 'recent');
     Http::assertSent(fn (Request $request) => ($request['mode'] ?? null) === 'user' && $request['usernames'] === ['infojember']);
+});
+
+it('skips replies on quiet Threads videos while keeping text replies', function () {
+    $this->threadsPosts = [
+        threadsPost(['post_code' => 'quiet', 'post_url' => 'https://www.threads.com/post/quiet',
+            'view_count' => 500, 'like_count' => 5, 'reply_count' => 2, 'repost_count' => 1]),
+        threadsPost(['post_code' => 'discussed', 'post_url' => 'https://www.threads.com/post/discussed',
+            'view_count' => 500, 'reply_count' => 10, 'repost_count' => 1]),
+        threadsPost(['post_code' => 'text', 'post_url' => 'https://www.threads.com/post/text',
+            'media_type' => 'text']),
+    ];
+    $this->threadReplies = [];
+
+    $this->artisan('crawl:threads', ['--q' => ['jember']])->assertSuccessful();
+
+    expect(RawPost::where('media_type', 'video')->count())->toBe(2);
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), 'threads-replies-scraper')
+        && $request['post_urls'] === [
+            ['url' => 'https://www.threads.com/post/discussed'],
+            ['url' => 'https://www.threads.com/post/text'],
+        ]);
 });
 
 it('passes --days to search, raises limits to the actor minimum and filters old profile posts', function () {

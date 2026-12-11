@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Apify;
+use App\Services\VideoTrend;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Support\Str;
@@ -27,7 +28,7 @@ class CrawlThreads extends CrawlCommand
     /**
      * Execute the console command.
      */
-    public function handle(Apify $apify): int
+    public function handle(Apify $apify, VideoTrend $trend): int
     {
         if (! $this->hasToken()) {
             return self::FAILURE;
@@ -78,7 +79,8 @@ class CrawlThreads extends CrawlCommand
 
         $replies = collect();
         // Posts without replies are skipped so we don't pay for empty runs.
-        $postUrls = $posts->filter(fn (array $row) => $row['url'] && $row['comments'] !== 0)->pluck('url')->values();
+        $postUrls = $this->discussionCandidates($posts, $trend)
+            ->filter(fn (array $row) => $row['url'] && $row['comments'] !== 0)->pluck('url')->values();
 
         if ((int) $this->option('comments') > 0 && $postUrls->isNotEmpty()) {
             $this->info("Fetching replies for {$postUrls->count()} posts...");

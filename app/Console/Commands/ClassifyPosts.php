@@ -11,6 +11,7 @@ use App\Models\Post;
 use App\Models\RawPost;
 use App\Services\Llm;
 use App\Services\Privacy;
+use App\Services\VideoTrend;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -28,7 +29,7 @@ class ClassifyPosts extends Command
     /**
      * Execute the console command.
      */
-    public function handle(Llm $llm): int
+    public function handle(Llm $llm, VideoTrend $trend): int
     {
         if (blank(config('jember.author_hash_salt'))) {
             $this->error('AUTHOR_HASH_SALT is not set in .env');
@@ -37,16 +38,16 @@ class ClassifyPosts extends Command
         }
 
         $limit = (int) $this->option('limit');
-        $pending = RawPost::where('processed', false)->orderBy('id')->when($limit > 0, fn ($q) => $q->limit($limit))->get();
-        $parents = RawPost::whereIn('platform_post_id', $pending->pluck('parent_post_id')->filter())->get()->keyBy(fn (RawPost $p) => $p->platform.':'.$p->platform_post_id);
+        $unprocessed = RawPost::where('processed', false)->orderBy('id')->get();
+        $parents = RawPost::whereIn('platform_post_id', $unprocessed->pluck('parent_post_id')->filter())->get()->keyBy(fn (RawPost $p) => $p->platform.':'.$p->platform_post_id);
+        [$eligible, $waiting] = $unprocessed->partition(fn (RawPost $raw) => $this->eligibleForClassification($raw, $parents, $trend));
+        // Emoji-only and very short texts carry no complaint; skip them without an LLM call.
+        [$substantive, $tooShort] = $eligible->partition(fn (RawPost $p) => preg_match_all('/\p{L}/u', Privacy::mask($p->text)) >= 12);
+        $candidates = $limit > 0 ? $substantive->take($limit) : $substantive;
         [$system, $schema] = [$this->systemPrompt(), $this->schema()];
         $cacheVersion = hash('sha256', $system.json_encode($schema));
-        $stats = ['complaints' => 0, 'skipped' => 0, 'not_complaint' => 0, 'missing' => 0];
-
-        // Emoji-only and very short texts carry no complaint; skip them without an LLM call.
-        [$candidates, $tooShort] = $pending->partition(fn (RawPost $p) => preg_match_all('/\p{L}/u', Privacy::mask($p->text)) >= 12);
+        $stats = ['complaints' => 0, 'skipped' => $tooShort->count(), 'waiting_for_trend' => $waiting->count(), 'not_complaint' => 0, 'missing' => 0];
         RawPost::whereKey($tooShort->modelKeys())->update(['processed' => true]);
-        $stats['skipped'] = $tooShort->count();
 
         $bar = $this->output->createProgressBar($candidates->count());
 
@@ -133,6 +134,31 @@ class ClassifyPosts extends Command
         $this->table(array_keys($stats), [$stats]);
 
         return $this->call('pipeline:cluster');
+    }
+
+    /**
+     * Keep low-attention videos and their comments unprocessed so a later crawl can promote them.
+     *
+     * @param  Collection<string, RawPost>  $parents
+     */
+    private function eligibleForClassification(RawPost $raw, Collection $parents, VideoTrend $trend): bool
+    {
+        if ($raw->media_type === 'video') {
+            return $trend->qualifies($raw->platform, $raw->views, $raw->comments, $raw->shares, $raw->likes);
+        }
+
+        if ($raw->media_type !== 'comment' || ! $raw->parent_post_id) {
+            return true;
+        }
+
+        $parent = $parents->get($raw->platform.':'.$raw->parent_post_id);
+
+        if (! $parent) {
+            return $raw->platform !== 'tiktok'; // TikTok comments always belong to a video.
+        }
+
+        return $parent->media_type !== 'video'
+            || $trend->qualifies($parent->platform, $parent->views, $parent->comments, $parent->shares, $parent->likes);
     }
 
     /**

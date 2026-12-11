@@ -46,6 +46,43 @@ it('sorts the most urgent report first', function () {
     $this->get('/laporan')->assertSeeInOrder(['Banjir darurat', 'Saran taman']);
 });
 
+it('shows trending videos first by default and preserves urgency and newest sorts', function () {
+    Post::factory()->create(['title' => 'Laporan biasa mendesak', 'urgency' => Urgency::Darurat,
+        'posted_at' => now()]);
+    $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'liked-video',
+        'media_type' => 'video', 'views' => 100, 'likes' => 500, 'comments' => 2, 'shares' => 1]);
+    Post::factory()->create(['raw_post_id' => $raw->id, 'title' => 'Video banyak disukai',
+        'urgency' => Urgency::Rendah, 'likes' => 10, 'posted_at' => now()->subDay()]);
+
+    $this->get('/laporan?hari=0')->assertOk()
+        ->assertSeeInOrder(['Video banyak disukai', 'Laporan biasa mendesak'])
+        ->assertSee('Ramai')
+        ->assertSee('♡ 500');
+    $this->get('/laporan?hari=0&urut=mendesak')->assertOk()
+        ->assertSeeInOrder(['Laporan biasa mendesak', 'Video banyak disukai']);
+    $this->get('/laporan?hari=0&urut=terbaru')->assertOk()
+        ->assertSeeInOrder(['Laporan biasa mendesak', 'Video banyak disukai']);
+});
+
+it('places a liked video on the first page before paginating ordinary reports', function () {
+    $first = null;
+    for ($index = 0; $index < 20; $index++) {
+        $post = Post::factory()->create(['title' => "Laporan biasa {$index}",
+            'urgency' => Urgency::Darurat, 'posted_at' => now()]);
+        $first ??= $post;
+    }
+    $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'liked-page-video',
+        'media_type' => 'video', 'likes' => 500]);
+    $video = Post::factory()->create(['raw_post_id' => $raw->id, 'title' => 'Video ramai di halaman pertama',
+        'urgency' => Urgency::Rendah, 'posted_at' => now()->subDay()]);
+
+    $response = $this->get('/laporan?hari=0')->assertOk()->assertSee('Video ramai di halaman pertama');
+    $visibleIds = collect($response->viewData('posts')->items())->pluck('id')->all();
+
+    expect($visibleIds)->toContain($video->id)
+        ->not->toContain($first->id);
+});
+
 it('rejects unknown filter values', function () {
     $this->get('/laporan?kecamatan=Bukan')->assertSessionHasErrors('kecamatan');
 });

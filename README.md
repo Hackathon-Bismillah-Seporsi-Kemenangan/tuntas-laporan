@@ -117,7 +117,9 @@ Konteks Jember menambah tantangan: warga **Pandalungan** menulis dalam campuran 
 ```mermaid
 flowchart TD
     A[TikTok · Instagram · Threads] -->|Apify, paralel| B[(raw_posts<br/>data mentah)]
-    B --> C[Sensor data pribadi<br/>@username, no. HP, NIK]
+    B --> V{Video ramai<br/>atau bukan video?}
+    V -->|ya| C[Sensor data pribadi<br/>@username, no. HP, NIK]
+    V -->|belum| W[Menunggu metrik naik]
     C --> D[AI lokal Qwen 3.5<br/>klasifikasi]
     D -->|bukan keluhan| X[Diabaikan]
     D -->|keluhan| E[(posts<br/>penulis di-hash)]
@@ -131,11 +133,11 @@ flowchart TD
 **Langkah demi langkah saat petugas menekan "Perbarui":**
 
 1. Tiga crawler berjalan **bersamaan** dan mengambil postingan 7 hari terakhir beserta komentarnya.
-2. Teks yang terlalu pendek atau hanya emoji langsung dilewati tanpa memanggil AI, untuk menghemat waktu.
+2. Video dengan perhatian publik yang masih rendah menunggu metrik naik; komentar video itu belum diambil atau diklasifikasi. Teks yang terlalu pendek atau hanya emoji juga dilewati tanpa memanggil AI.
 3. Data pribadi (username, nomor HP, NIK) disensor **sebelum** teks dikirim ke AI.
 4. AI mengembalikan jawaban dalam format JSON yang dikunci skemanya. Nilai di luar daftar resmi (misalnya nama kecamatan yang salah) otomatis diganti nilai aman, jadi proses tidak pernah berhenti karena jawaban AI yang aneh.
-5. Keluhan baru masuk ke **Tinjauan laporan**, diurutkan menurut urgensi. Petugas memeriksa teks yang sudah disamarkan, memperbaiki hasil AI bila perlu, lalu menyetujui atau menolak dengan alasan.
-6. Hanya laporan yang disetujui masuk ke dashboard dan dikelompokkan menjadi isu. Laporan lama yang sudah tampil tetap disetujui saat migrasi dijalankan.
+5. Keluhan baru masuk ke **Tinjauan laporan**. Video yang ramai dibahas ditempatkan lebih dulu, lalu diurutkan menurut urgensi. Petugas memeriksa teks yang sudah disamarkan, memperbaiki hasil AI bila perlu, lalu menyetujui atau menolak dengan alasan.
+6. Hanya laporan yang disetujui masuk ke dashboard dan dikelompokkan menjadi isu. Daftar Laporan menempatkan video ramai di atas secara default, dengan pilihan urut paling mendesak dan terbaru. Laporan lama yang sudah tampil tetap disetujui saat migrasi dijalankan.
 
 ## 5. Teknologi
 

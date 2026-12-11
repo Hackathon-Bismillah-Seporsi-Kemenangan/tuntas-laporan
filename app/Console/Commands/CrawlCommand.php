@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\RawPost;
+use App\Services\VideoTrend;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -92,6 +93,25 @@ abstract class CrawlCommand extends Command
     }
 
     /**
+     * Keep non-video posts and videos with enough evidence of public attention for comment fetching.
+     * All parent posts are stored before this check so a later crawl can observe rising metrics.
+     *
+     * @param  Collection<int, array<string, mixed>>  $posts
+     * @return Collection<int, array<string, mixed>>
+     */
+    protected function discussionCandidates(Collection $posts, VideoTrend $trend): Collection
+    {
+        [$eligible, $quietVideos] = $posts->partition(fn (array $row) => $row['media_type'] !== 'video'
+            || $trend->qualifies($row['platform'], $row['views'], $row['comments'], $row['shares'], $row['likes']));
+
+        if ($quietVideos->isNotEmpty()) {
+            $this->info("Skipped comment fetching for {$quietVideos->count()} videos below the trend threshold.");
+        }
+
+        return $eligible->values();
+    }
+
+    /**
      * Counts from Apify can be missing or -1 (hidden like counts on Instagram).
      */
     protected function count(mixed $value): ?int
@@ -126,7 +146,7 @@ abstract class CrawlCommand extends Command
             });
 
             RawPost::upsert($updated->all(), ['platform', 'platform_post_id'],
-                ['text', 'processed', 'likes', 'comments', 'shares', 'views', 'raw']);
+                ['text', 'processed', 'likes', 'comments', 'shares', 'views', 'media_type', 'raw']);
         });
     }
 }

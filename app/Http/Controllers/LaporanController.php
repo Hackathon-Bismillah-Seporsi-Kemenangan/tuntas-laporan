@@ -7,6 +7,8 @@ use App\Enums\PostStatus;
 use App\Enums\ReviewStatus;
 use App\Enums\Urgency;
 use App\Models\Post;
+use App\Services\VideoTrend;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -14,25 +16,30 @@ use Illuminate\View\View;
 
 class LaporanController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, VideoTrend $trend): View
     {
         $filters = $request->validate([
             ...self::filterRules(),
-            'urut' => ['nullable', Rule::in(['mendesak', 'terbaru'])],
+            'urut' => ['nullable', Rule::in(['ramai', 'mendesak', 'terbaru'])],
             'laporan' => ['nullable', 'integer'],
         ]);
 
         $query = Post::approved()->applyFilters($filters);
 
+        $sort = $filters['urut'] ?? 'ramai';
         $posts = (clone $query)
-            ->when(($filters['urut'] ?? 'mendesak') === 'mendesak', fn ($q) => $q->orderByDesc('urgency'))
+            ->with('rawPost:id,likes,comments')
+            ->withExists(['rawPost as trending_video' => fn (Builder $q) => $trend->constrainRawVideoQuery($q)])
+            ->when($sort === 'ramai', fn (Builder $q) => $q->orderByDesc('trending_video')->orderByDesc('urgency'))
+            ->when($sort === 'mendesak', fn (Builder $q) => $q->orderByDesc('urgency')->orderByDesc('trending_video'))
             ->orderByDesc('posted_at')
+            ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
 
         $markers = Post::kecamatanMarkers($query);
 
-        $selected = isset($filters['laporan']) ? Post::approved()->with('rawPost:id,url')->find($filters['laporan']) : null;
+        $selected = isset($filters['laporan']) ? Post::approved()->with('rawPost:id,url,likes,comments')->find($filters['laporan']) : null;
 
         return view('laporan.index', [
             'posts' => $posts,

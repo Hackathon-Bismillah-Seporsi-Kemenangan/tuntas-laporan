@@ -19,20 +19,23 @@ beforeEach(function () {
         'diggCount' => 120,
         'commentCount' => 15,
         'shareCount' => 3,
-        'playCount' => 5000,
+        'playCount' => 12000,
     ];
+
+    $this->videos = [$video, $video, ['error' => 'blocked']];
+    $this->videoComments = [[
+        'cid' => '7300000000000000999',
+        'text' => 'Betul, sudah 3 bulan tidak diperbaiki',
+        'createTime' => 1764410400,
+        'videoWebUrl' => 'https://www.tiktok.com/@warga/video/7300000000000000001',
+        'uniqueId' => 'tetangga',
+        'diggCount' => 7,
+    ]];
 
     Http::fake([
         // Same video returned by two queries, plus an Apify error item without id.
-        'api.apify.com/v2/acts/clockworks~tiktok-scraper/*' => Http::response([$video, $video, ['error' => 'blocked']]),
-        'api.apify.com/v2/acts/clockworks~tiktok-comments-scraper/*' => Http::response([[
-            'cid' => '7300000000000000999',
-            'text' => 'Betul, sudah 3 bulan tidak diperbaiki',
-            'createTime' => 1764410400,
-            'videoWebUrl' => 'https://www.tiktok.com/@warga/video/7300000000000000001',
-            'uniqueId' => 'tetangga',
-            'diggCount' => 7,
-        ]]),
+        'api.apify.com/v2/acts/clockworks~tiktok-scraper/*' => fn () => Http::response($this->videos),
+        'api.apify.com/v2/acts/clockworks~tiktok-comments-scraper/*' => fn () => Http::response($this->videoComments),
     ]);
 });
 
@@ -44,7 +47,7 @@ it('stores tiktok videos and comments in raw_posts', function () {
     $video = RawPost::where('media_type', 'video')->sole();
     expect($video->platform_post_id)->toBe('7300000000000000001')
         ->and($video->author_handle)->toBe('warga')
-        ->and($video->views)->toBe(5000)
+        ->and($video->views)->toBe(12000)
         ->and($video->posted_at->toIso8601String())->toBe('2026-11-29T10:00:00+00:00');
 
     $comment = RawPost::where('media_type', 'comment')->sole();
@@ -54,6 +57,26 @@ it('stores tiktok videos and comments in raw_posts', function () {
     Http::assertSent(fn ($request) => str_contains($request->url(), 'tiktok-scraper')
         && $request['hashtags'] === ['jember']
         && $request['searchQueries'] === ['jalan rusak jember']);
+});
+
+it('stores quiet videos but fetches comments only for videos with attention', function () {
+    $this->videos = [
+        ['id' => 'quiet', 'text' => 'Jalan rusak di Jember', 'webVideoUrl' => 'https://www.tiktok.com/video/quiet',
+            'playCount' => 500, 'commentCount' => 2, 'shareCount' => 1],
+        ['id' => 'discussed', 'text' => 'Air mati di Jember', 'webVideoUrl' => 'https://www.tiktok.com/video/discussed',
+            'playCount' => 800, 'commentCount' => 25, 'shareCount' => 2],
+        ['id' => 'liked', 'text' => 'Banjir di Jember', 'webVideoUrl' => 'https://www.tiktok.com/video/liked',
+            'playCount' => 800, 'diggCount' => 500, 'commentCount' => 2, 'shareCount' => 1],
+    ];
+    $this->videoComments = [];
+
+    $this->artisan('crawl:tiktok')->expectsOutputToContain('Skipped comment fetching for 1 videos below the trend threshold.')
+        ->assertSuccessful();
+
+    expect(RawPost::where('media_type', 'video')->count())->toBe(3)
+        ->and(RawPost::where('platform_post_id', 'quiet')->sole()->processed)->toBeFalse();
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'comments-scraper')
+        && $request['postURLs'] === ['https://www.tiktok.com/video/discussed', 'https://www.tiktok.com/video/liked']);
 });
 
 it('maps @profile and skips videos older than --days before fetching comments', function () {

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Apify;
+use App\Services\VideoTrend;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Support\Carbon;
@@ -22,7 +23,7 @@ class CrawlTikTok extends CrawlCommand
     /**
      * Execute the console command.
      */
-    public function handle(Apify $apify): int
+    public function handle(Apify $apify, VideoTrend $trend): int
     {
         if (! $this->hasToken()) {
             return self::FAILURE;
@@ -50,7 +51,7 @@ class CrawlTikTok extends CrawlCommand
         $this->store($videos);
 
         $comments = collect();
-        $videoUrls = $videos->pluck('url')->filter()->values();
+        $videoUrls = $this->discussionCandidates($videos, $trend)->pluck('url')->filter()->values();
 
         if ((int) $this->option('comments') > 0 && $videoUrls->isNotEmpty()) {
             $this->info("Fetching comments for {$videoUrls->count()} videos...");

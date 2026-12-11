@@ -18,7 +18,7 @@ beforeEach(function () {
 
     $this->video = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'v1', 'author_handle' => 'warga', 'media_type' => 'video',
         'text' => 'Jalan depan SMP 2 Tanggul bolong parah, hubungi @warga 081234567890', 'url' => 'https://www.tiktok.com/@warga/video/1',
-        'posted_at' => '2026-11-29 10:00:00', 'likes' => 120]);
+        'posted_at' => '2026-11-29 10:00:00', 'likes' => 120, 'views' => 12_000]);
     $this->comment = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'c1', 'parent_post_id' => 'v1', 'media_type' => 'comment',
         'author_handle' => 'tetangga', 'text' => 'Betul sudah tiga bulan tidak diperbaiki', 'posted_at' => '2026-11-29 11:00:00']);
     $this->emoji = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'c2', 'media_type' => 'comment', 'text' => '❤️❤️🔥']);
@@ -84,10 +84,54 @@ it('classifies a new raw post while leaving previously processed text alone', fu
     Http::assertSentCount(1);
 });
 
+it('waits for a video and its comments until the video gains attention', function () {
+    $this->video->update(['views' => 500, 'comments' => 2, 'shares' => 1]);
+
+    $this->artisan('pipeline:classify')->assertSuccessful();
+
+    expect($this->video->fresh()->processed)->toBeFalse()
+        ->and($this->comment->fresh()->processed)->toBeFalse()
+        ->and(Post::count())->toBe(0);
+    Http::assertNothingSent();
+
+    $this->video->update(['likes' => 500]);
+    llmReturns([
+        ['id' => $this->video->id, 'is_complaint' => true, 'title' => 'Jalan rusak di Tanggul',
+            'summary' => 'Warga melaporkan jalan rusak.', 'category' => 'jalan_jembatan',
+            'urgency' => 4, 'kecamatan' => 'Tanggul', 'desa' => null, 'opd' => null, 'confidence' => 0.9],
+        ['id' => $this->comment->id, 'is_complaint' => false, 'title' => '',
+            'summary' => '', 'category' => 'lainnya', 'urgency' => 1,
+            'kecamatan' => null, 'desa' => null, 'opd' => null, 'confidence' => 0.8],
+    ]);
+
+    $this->artisan('pipeline:classify')->assertSuccessful();
+
+    expect($this->video->fresh()->processed)->toBeTrue()
+        ->and($this->comment->fresh()->processed)->toBeTrue()
+        ->and(Post::count())->toBe(1);
+    Http::assertSentCount(2);
+});
+
+it('does not let quiet videos consume the classification limit', function () {
+    $this->video->update(['views' => 500, 'comments' => 2, 'shares' => 1]);
+    $this->comment->update(['processed' => true]);
+    $new = RawPost::create(['platform' => 'threads', 'platform_post_id' => 'new-2', 'media_type' => 'text',
+        'text' => 'Air bersih di Kaliwates tidak mengalir sejak kemarin.']);
+    llmReturns([['id' => $new->id, 'is_complaint' => true, 'title' => 'Air bersih tidak mengalir',
+        'summary' => 'Air bersih di Kaliwates tidak mengalir.', 'category' => 'air_bersih',
+        'urgency' => 3, 'kecamatan' => 'Kaliwates', 'desa' => null, 'opd' => null, 'confidence' => 0.8]]);
+
+    $this->artisan('pipeline:classify', ['--limit' => 1])->assertSuccessful();
+
+    expect(Post::sole()->raw_post_id)->toBe($new->id)
+        ->and($this->video->fresh()->processed)->toBeFalse();
+    Http::assertSentCount(1);
+});
+
 it('reuses a classification for identical masked text from a different author', function () {
     $this->comment->update(['processed' => true]);
     $copy = RawPost::create(['platform' => 'instagram', 'platform_post_id' => 'copy-1', 'author_handle' => 'orang_lain',
-        'media_type' => 'video', 'text' => $this->video->text]);
+        'media_type' => 'video', 'text' => $this->video->text, 'views' => 12_000]);
     llmReturns([['id' => $this->video->id, 'is_complaint' => true, 'title' => 'Jalan berlubang di Tanggul',
         'summary' => 'Warga melaporkan jalan berlubang di Tanggul.', 'category' => 'jalan_jembatan',
         'urgency' => 4, 'kecamatan' => 'Tanggul', 'desa' => null, 'opd' => null, 'confidence' => 0.9]]);

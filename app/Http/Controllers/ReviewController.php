@@ -7,26 +7,32 @@ use App\Enums\ReviewStatus;
 use App\Enums\Urgency;
 use App\Models\Post;
 use App\Services\Privacy;
+use App\Services\VideoTrend;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ReviewController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, VideoTrend $trend): View
     {
         $filters = $request->validate(['status' => ['nullable', Rule::enum(ReviewStatus::class)]]);
         $status = ReviewStatus::from($filters['status'] ?? ReviewStatus::Pending->value);
 
         return view('review.index', [
             'posts' => Post::where('review_status', $status)
-                ->with('reviewer:id,name')
+                ->with(['reviewer:id,name', 'rawPost:id,media_type,views,likes,comments,shares'])
+                ->withExists(['rawPost as trending_video' => fn (Builder $query) => $trend->constrainRawVideoQuery($query)])
+                ->orderByDesc('trending_video')
                 ->orderByDesc('urgency')
                 ->orderByDesc('posted_at')
+                ->orderByDesc('id')
                 ->paginate(10)
                 ->withQueryString(),
             'status' => $status,
@@ -34,7 +40,7 @@ class ReviewController extends Controller
         ]);
     }
 
-    public function update(Request $request, Post $post): RedirectResponse
+    public function update(Request $request, Post $post, VideoTrend $trend): RedirectResponse
     {
         $validated = $request->validate([
             'decision' => ['required', Rule::in([ReviewStatus::Approved->value, ReviewStatus::Rejected->value])],
@@ -47,9 +53,15 @@ class ReviewController extends Controller
             'note' => ['nullable', 'string', 'max:1000', 'required_if:decision,rejected'],
         ]);
 
-        DB::transaction(function () use ($post, $validated, $request) {
+        DB::transaction(function () use ($post, $validated, $request, $trend) {
             $candidate = Post::lockForUpdate()->findOrFail($post->id);
             abort_unless($candidate->review_status === ReviewStatus::Pending, 404);
+
+            $raw = $candidate->rawPost;
+            if ($validated['decision'] === ReviewStatus::Approved->value && $raw?->media_type === 'video'
+                && ! $trend->qualifies($raw->platform, $raw->views, $raw->comments, $raw->shares, $raw->likes)) {
+                throw ValidationException::withMessages(['decision' => 'Video belum mencapai ambang perhatian publik untuk ditampilkan.']);
+            }
 
             $changes = [];
             if ($validated['decision'] === ReviewStatus::Approved->value) {

@@ -43,9 +43,14 @@
                             <p class="text-xs text-gray-500">{{ config('jember.platforms')[$post->platform] ?? $post->platform }} · {{ $post->posted_at->timezone('Asia/Jakarta')->translatedFormat('j M Y, H.i') }} WIB</p>
                             <h2 class="mt-1 text-lg font-semibold">{{ $post->title }}</h2>
                         </div>
-                        <span class="rounded-full px-3 py-1 text-xs font-medium" style="background-color: {{ $post->urgency->hex() }}20; color: {{ $post->urgency->hex() }}">
-                            {{ $post->urgency->value }} {{ $post->urgency->label() }}
-                        </span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if ($post->trending_video)
+                                <span class="rounded-full bg-brand-100 px-3 py-1 text-xs font-medium text-brand-700">Video ramai dibahas</span>
+                            @endif
+                            <span class="rounded-full px-3 py-1 text-xs font-medium" style="background-color: {{ $post->urgency->hex() }}20; color: {{ $post->urgency->hex() }}">
+                                {{ $post->urgency->value }} {{ $post->urgency->label() }}
+                            </span>
+                        </div>
                     </div>
 
                     <div class="grid gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -63,6 +68,12 @@
                                 <span class="rounded-full bg-gray-100 px-3 py-1">{{ $post->kecamatan ?: 'Lokasi belum diketahui' }}</span>
                                 <span class="rounded-full bg-gray-100 px-3 py-1">Keyakinan AI: {{ $post->confidence === null ? 'tidak tersedia' : round($post->confidence * 100).'%' }}</span>
                             </div>
+                            @if ($post->rawPost?->media_type === 'video')
+                                <div class="rounded-lg border border-brand-100 bg-brand-50 p-3 text-xs text-gray-700">
+                                    <p class="font-medium">Perhatian pada video saat diambil</p>
+                                    <p class="mt-1">{{ $post->rawPost->views === null ? '—' : \Illuminate\Support\Number::format($post->rawPost->views, locale: 'id') }} tayangan · {{ $post->rawPost->likes === null ? '—' : \Illuminate\Support\Number::format($post->rawPost->likes, locale: 'id') }} suka · {{ $post->rawPost->comments === null ? '—' : \Illuminate\Support\Number::format($post->rawPost->comments, locale: 'id') }} komentar · {{ $post->rawPost->shares === null ? '—' : \Illuminate\Support\Number::format($post->rawPost->shares, locale: 'id') }} dibagikan</p>
+                                </div>
+                            @endif
                             @if ($status === ReviewStatus::Pending)
                                 <p class="text-xs text-brand-700">{{ $post->urgency->value >= 4 ? 'Prioritas tinggi · ' : '' }}{{ $post->kecamatan ? '' : 'Lokasi perlu diperiksa · ' }}Belum diverifikasi petugas.</p>
                             @elseif ($post->reviewed_at)

@@ -64,7 +64,7 @@
         <p class="mt-2">Sumber: {{ config('jember.platforms')[$post->platform] ?? $post->platform }} · {{ $post->posted_at->timezone('Asia/Jakarta')->translatedFormat('j M Y, H.i') }} WIB</p>
         <p class="mt-2 flex gap-4 text-xs text-gray-600">
             <span class="flex items-center gap-1"><x-icon name="heart" class="size-3.5" /> {{ $post->likesLabel() }} suka</span>
-            <span class="flex items-center gap-1"><x-icon name="message-circle" class="size-3.5" /> {{ $post->comments }} komentar</span>
+            <span class="flex items-center gap-1"><x-icon name="message-circle" class="size-3.5" /> {{ $post->rawPost?->comments ?? $post->comments }} komentar</span>
         </p>
         @if ($post->rawPost?->url)
             <a href="{{ route('laporan.source', $post) }}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center gap-1 text-brand-700 hover:underline">

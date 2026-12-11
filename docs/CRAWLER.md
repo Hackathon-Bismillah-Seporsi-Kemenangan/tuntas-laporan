@@ -19,7 +19,7 @@ php artisan crawl:tiktok --q="@wadulguse" --q="pdam jember" --days=30 --comments
 | `--comments` | Comments per video, `0` to skip | 20 |
 | `--days` | Only keep videos from the last N days, `0` for all | 0 |
 
-Flow: Apify `clockworks/tiktok-scraper` (videos) → Apify `clockworks/tiktok-comments-scraper` (comments of those videos) → `raw_posts`.
+Flow: Apify `clockworks/tiktok-scraper` (videos) → store raw video metrics → fetch comments only for videos with enough public attention → `raw_posts`.
 
 Useful sources found so far: `@wadulguse` (Bupati complaint channel), `@pemkabjember`, `@jembernow`, `@heyjember` (local news with citizen complaints). Plain `#jember` is mostly entertainment.
 
@@ -69,6 +69,19 @@ Every dashboard page has **Perbarui**. It queues job `App\Jobs\RefreshData`: `cr
 - About 10–40 minutes and about $1 of Apify credit per click. A second click while it runs does not start another run.
 - If one platform fails, the others still run; the dialog lists what failed.
 
+## Video Attention Gate
+
+Videos from TikTok, Instagram, Threads, and imported X data must meet **at least one** engagement threshold before their text or comments reach the LLM. This is a local heuristic for "widely discussed," not an official trending label from a platform. The values live in `config/jember.php` under `video_trending`:
+
+| Platform | Views | Likes | Comments | Shares/reposts |
+|---|---:|---:|---:|---:|
+| TikTok | 10,000 | 500 | 25 | 30 |
+| Instagram | 10,000 | 500 | 25 | 30 |
+| Threads | 3,000 | 100 | 10 | 10 |
+| X (imported data) | 3,000 | 100 | 10 | 10 |
+
+All fetched video captions and metrics remain in private `raw_posts`; a quiet video stays `processed = false` and is checked again after later crawls update its metrics. The crawler does not spend an extra comment/reply request on quiet videos. Comments already stored under a quiet video also wait. Missing engagement metrics do not count as zero evidence of popularity; a video with no qualifying metric waits. Non-video posts and their comments follow the existing path. Passing this gate does **not** publish a video: the LLM must classify it as a complaint and a staff member must approve it in `/tinjauan`. Approval also checks the current video metrics, so an older pending candidate cannot bypass the gate. The review page shows views, likes, comments, and shares for videos. Qualifying videos appear first in the review queue and, after approval, at the top of the Laporan list by default. The list still offers urgency and newest sorting. Existing approved reports are not retroactively removed.
+
 ## Classify Into Reports (local AI)
 
 Crawled rows are raw text. `pipeline:classify` turns complaint candidates into `posts`: title, summary, category, urgency, kecamatan/desa, OPD. New and reclassified candidates enter the private **Tinjauan laporan** queue (`/tinjauan`) with `review_status = pending`. A logged-in staff member checks the masked source text, corrects fields if needed, and approves or rejects the candidate. Rejection requires a reason. Only approved reports appear in Ringkasan, Laporan, Peta, and Isu.
@@ -87,6 +100,7 @@ php artisan pipeline:classify --limit=20   # small test
 
 - At the end it runs `php artisan pipeline:cluster`, which groups **approved** reports with the same category + kecamatan into an open issue (table `issues`, shown on the Isu page). Approval also triggers clustering. Reports without kecamatan or in `lainnya` are not grouped.
 - Emoji and very short comments are skipped without calling the AI.
+- Quiet videos and their comments are excluded from LLM calls until a later crawl shows enough attention. `--limit` counts candidates after this gate and the short-text check.
 - Usernames, phone numbers and NIK are masked before the AI sees the text and before it is saved in `posts`.
 - If LM Studio is down, the command stops and the rest stays `processed = false` for the next run.
 - About 4 seconds per post on this Mac. 270 rows took about 15 minutes.

@@ -37,6 +37,7 @@ class Post extends Model
             'urgency' => Urgency::class,
             'status' => PostStatus::class,
             'review_status' => ReviewStatus::class,
+            'trending_video' => 'boolean',
             'posted_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'confidence' => 'float',
@@ -83,10 +84,12 @@ class Post extends Model
      */
     public function likesLabel(): string
     {
+        $likes = $this->relationLoaded('rawPost') ? ($this->rawPost?->likes ?? $this->likes) : $this->likes;
+
         return match (true) {
-            $this->likes >= 1_000_000 => Number::format($this->likes / 1_000_000, maxPrecision: 1, locale: 'id').' jt',
-            $this->likes >= 1_000 => Number::format($this->likes / 1_000, maxPrecision: 1, locale: 'id').' rb',
-            default => (string) $this->likes,
+            $likes >= 1_000_000 => Number::format($likes / 1_000_000, maxPrecision: 1, locale: 'id').' jt',
+            $likes >= 1_000 => Number::format($likes / 1_000, maxPrecision: 1, locale: 'id').' rb',
+            default => (string) $likes,
         };
     }
 

@@ -29,6 +29,15 @@ return [
         'x' => 'X',
     ],
 
+    // A video qualifies when any one available metric reaches its platform threshold.
+    // Review these local heuristics against real crawl results before using them as a policy.
+    'video_trending' => [
+        'tiktok' => ['views' => 10_000, 'likes' => 500, 'comments' => 25, 'shares' => 30],
+        'instagram' => ['views' => 10_000, 'likes' => 500, 'comments' => 25, 'shares' => 30],
+        'threads' => ['views' => 3_000, 'likes' => 100, 'comments' => 10, 'shares' => 10],
+        'x' => ['views' => 3_000, 'likes' => 100, 'comments' => 10, 'shares' => 10],
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Kecamatan

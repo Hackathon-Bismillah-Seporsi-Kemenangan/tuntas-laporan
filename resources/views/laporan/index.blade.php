@@ -61,7 +61,8 @@
                             <input type="hidden" name="{{ $key }}" value="{{ $value }}">
                         @endforeach
                         <select name="urut" data-autosubmit aria-label="Urutkan" class="appearance-none bg-transparent text-right text-xs text-gray-600 focus:outline-none">
-                            <option value="mendesak" @selected(($filters['urut'] ?? 'mendesak') === 'mendesak')>Paling mendesak ˅</option>
+                            <option value="ramai" @selected(($filters['urut'] ?? 'ramai') === 'ramai')>Video ramai dahulu ˅</option>
+                            <option value="mendesak" @selected(($filters['urut'] ?? null) === 'mendesak')>Paling mendesak ˅</option>
                             <option value="terbaru" @selected(($filters['urut'] ?? null) === 'terbaru')>Terbaru ˅</option>
                         </select>
                     </form>
@@ -80,7 +81,12 @@
                                 <span @class(['flex items-center gap-1.5', explode(' ', $post->category->color())[0]])>
                                     <x-icon :name="$post->category->icon()" /> {{ $post->category->label() }}
                                 </span>
-                                <span class="rounded px-2 py-0.5 {{ $statusStyles[$post->status->value] }}">{{ $post->status->label() }}</span>
+                                <span class="flex items-center gap-1">
+                                    @if ($post->trending_video)
+                                        <span class="rounded bg-brand-50 px-2 py-0.5 font-medium text-brand-700">Ramai</span>
+                                    @endif
+                                    <span class="rounded px-2 py-0.5 {{ $statusStyles[$post->status->value] }}">{{ $post->status->label() }}</span>
+                                </span>
                             </div>
                             <p class="mt-2.5 text-[15px] leading-snug font-medium">{{ $post->title }}</p>
                             <p class="mt-2 flex items-center gap-1.5 text-xs text-gray-600">
