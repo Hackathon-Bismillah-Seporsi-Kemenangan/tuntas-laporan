@@ -11,6 +11,7 @@ use App\Models\Post;
 use App\Models\RawPost;
 use App\Services\Llm;
 use App\Services\Privacy;
+use App\Services\VideoDecision;
 use App\Services\VideoTrend;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -29,7 +30,7 @@ class ClassifyPosts extends Command
     /**
      * Execute the console command.
      */
-    public function handle(Llm $llm, VideoTrend $trend): int
+    public function handle(Llm $llm, VideoTrend $trend, VideoDecision $videoDecision): int
     {
         if (blank(config('jember.author_hash_salt'))) {
             $this->error('AUTHOR_HASH_SALT is not set in .env');
@@ -87,7 +88,7 @@ class ClassifyPosts extends Command
                     ? [$keys[$raw->id] => $this->cacheResult($result)] : [];
             });
 
-            DB::transaction(function () use ($batch, $keys, $cached, $newResults, &$stats) {
+            DB::transaction(function () use ($batch, $keys, $cached, $newResults, $videoDecision, &$stats) {
                 if ($newResults->isNotEmpty()) {
                     DB::table('classification_cache')->insertOrIgnore($newResults
                         ->map(fn (array $result, string $key) => ['key' => $key, 'result' => json_encode($result)])
@@ -112,8 +113,13 @@ class ClassifyPosts extends Command
                             unset($attributes['status']);
                             $existing->update([...$attributes, 'issue_id' => null, 'reviewed_by' => null,
                                 'reviewed_at' => null, 'review_note' => null]);
+                            $post = $existing;
                         } else {
-                            Post::create($attributes);
+                            $post = Post::create($attributes);
+                        }
+
+                        if ($raw->media_type === 'video') {
+                            $videoDecision->decide($post, $raw);
                         }
 
                         $stats['complaints']++;
@@ -191,7 +197,9 @@ class ClassifyPosts extends Command
             'opd' => in_array($result['opd'] ?? null, config('jember.opd'), true) ? $result['opd'] : null,
             'likes' => $raw->likes ?? 0,
             'comments' => $raw->comments ?? 0,
-            'confidence' => is_numeric($result['confidence'] ?? null) ? max(0, min(1, (float) $result['confidence'])) : null,
+            'confidence' => is_numeric($result['confidence'] ?? null)
+                && (float) $result['confidence'] >= 0 && (float) $result['confidence'] <= 1
+                    ? (float) $result['confidence'] : null,
             'posted_at' => $raw->posted_at ?? $raw->crawled_at,
         ];
     }

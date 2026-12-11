@@ -15,7 +15,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ReviewController extends Controller
@@ -40,7 +39,7 @@ class ReviewController extends Controller
         ]);
     }
 
-    public function update(Request $request, Post $post, VideoTrend $trend): RedirectResponse
+    public function update(Request $request, Post $post): RedirectResponse
     {
         $validated = $request->validate([
             'decision' => ['required', Rule::in([ReviewStatus::Approved->value, ReviewStatus::Rejected->value])],
@@ -53,15 +52,10 @@ class ReviewController extends Controller
             'note' => ['nullable', 'string', 'max:1000', 'required_if:decision,rejected'],
         ]);
 
-        DB::transaction(function () use ($post, $validated, $request, $trend) {
+        DB::transaction(function () use ($post, $validated, $request) {
             $candidate = Post::lockForUpdate()->findOrFail($post->id);
             abort_unless($candidate->review_status === ReviewStatus::Pending, 404);
-
-            $raw = $candidate->rawPost;
-            if ($validated['decision'] === ReviewStatus::Approved->value && $raw?->media_type === 'video'
-                && ! $trend->qualifies($raw->platform, $raw->views, $raw->comments, $raw->shares, $raw->likes)) {
-                throw ValidationException::withMessages(['decision' => 'Video belum mencapai ambang perhatian publik untuk ditampilkan.']);
-            }
+            abort_if($candidate->rawPost?->media_type === 'video', 403);
 
             $changes = [];
             if ($validated['decision'] === ReviewStatus::Approved->value) {

@@ -19,7 +19,7 @@ abstract class CrawlCommand extends Command
             return true;
         }
 
-        $this->error('APIFY_TOKEN is not set in .env');
+        $this->error('apify token not set right now, set first');
 
         return false;
     }

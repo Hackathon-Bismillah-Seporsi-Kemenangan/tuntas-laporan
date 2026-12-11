@@ -50,8 +50,11 @@ it('stores complaints with masked text and validated fields', function () {
         ->and($post->summary)->toBe('Warga @[pengguna] melaporkan jalan berlubang. Hubungi [nomor HP].')
         ->and($post->author_hash)->toBe(hash('sha256', 'test-salt|warga'))
         ->and($post->likes)->toBe(120);
-    expect($post->review_status)->toBe(ReviewStatus::Pending)
-        ->and($post->issue_id)->toBeNull();
+    expect($post->review_status)->toBe(ReviewStatus::Approved)
+        ->and($post->reviewed_by)->toBeNull()
+        ->and($post->reviewed_at)->not->toBeNull()
+        ->and($post->review_note)->toContain('Disetujui otomatis')
+        ->and($post->issue_id)->not->toBeNull();
 
     expect(RawPost::where('processed', false)->count())->toBe(0);
 
@@ -108,7 +111,8 @@ it('waits for a video and its comments until the video gains attention', functio
 
     expect($this->video->fresh()->processed)->toBeTrue()
         ->and($this->comment->fresh()->processed)->toBeTrue()
-        ->and(Post::count())->toBe(1);
+        ->and(Post::count())->toBe(1)
+        ->and(Post::sole()->review_status)->toBe(ReviewStatus::Approved);
     Http::assertSentCount(2);
 });
 
@@ -160,10 +164,24 @@ it('updates a reclassified report without resetting its follow-up status', funct
     expect($old->fresh()->title)->toBe('Air bersih mati di Tanggul')
         ->and($old->fresh()->category)->toBe(Category::AirBersih)
         ->and($old->fresh()->status)->toBe(PostStatus::Ditangani)
-        ->and($old->fresh()->review_status)->toBe(ReviewStatus::Pending)
+        ->and($old->fresh()->review_status)->toBe(ReviewStatus::Rejected)
         ->and($old->fresh()->reviewed_by)->toBeNull()
-        ->and($old->fresh()->reviewed_at)->toBeNull()
-        ->and($old->fresh()->review_note)->toBeNull();
+        ->and($old->fresh()->reviewed_at)->not->toBeNull()
+        ->and($old->fresh()->review_note)->toContain('urgensi di bawah ambang');
+});
+
+it('keeps a high urgency video off the dashboard when AI confidence is low', function () {
+    $this->comment->update(['processed' => true]);
+    llmReturns([['id' => $this->video->id, 'is_complaint' => true, 'title' => 'Jembatan putus di Tanggul',
+        'summary' => 'Jembatan putus dan warga terdampak.', 'category' => 'jalan_jembatan',
+        'urgency' => 5, 'kecamatan' => 'Tanggul', 'desa' => null, 'opd' => null, 'confidence' => 0.5]]);
+
+    $this->artisan('pipeline:classify')->assertSuccessful();
+
+    $post = Post::sole();
+    expect($post->review_status)->toBe(ReviewStatus::Rejected)
+        ->and($post->review_note)->toContain('keyakinan AI di bawah ambang')
+        ->and(Post::approved()->count())->toBe(0);
 });
 
 it('removes a previous report when edited text is no longer a complaint', function () {
@@ -192,7 +210,8 @@ it('falls back on values outside the allowed lists', function () {
         ->and($post->desa)->toBeNull()
         ->and($post->location_precision)->toBeNull()
         ->and($post->opd)->toBeNull()
-        ->and($post->confidence)->toBe(1.0);
+        ->and($post->confidence)->toBeNull()
+        ->and($post->review_status)->toBe(ReviewStatus::Rejected);
 });
 
 it('keeps posts pending when the LLM is down', function () {

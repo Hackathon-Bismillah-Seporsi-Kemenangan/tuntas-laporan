@@ -123,7 +123,12 @@ flowchart TD
     C --> D[AI lokal Qwen 3.5<br/>klasifikasi]
     D -->|bukan keluhan| X[Diabaikan]
     D -->|keluhan| E[(posts<br/>penulis di-hash)]
-    E --> I[Tinjauan petugas<br/>koreksi, setujui, atau tolak]
+    E --> J{Video?}
+    J -->|ya| K[Keputusan sistem<br/>ramai + mendesak + yakin]
+    J -->|bukan| I[Tinjauan petugas<br/>koreksi, setujui, atau tolak]
+    K -->|disetujui| F
+    K -->|disetujui| H
+    K -->|ditolak| Z[Disimpan tanpa ditampilkan]
     I -->|disetujui| F[Kelompokkan per<br/>kategori + kecamatan]
     F --> G[(issues)]
     I -->|disetujui| H[Dashboard]
@@ -136,7 +141,7 @@ flowchart TD
 2. Video dengan perhatian publik yang masih rendah menunggu metrik naik; komentar video itu belum diambil atau diklasifikasi. Teks yang terlalu pendek atau hanya emoji juga dilewati tanpa memanggil AI.
 3. Data pribadi (username, nomor HP, NIK) disensor **sebelum** teks dikirim ke AI.
 4. AI mengembalikan jawaban dalam format JSON yang dikunci skemanya. Nilai di luar daftar resmi (misalnya nama kecamatan yang salah) otomatis diganti nilai aman, jadi proses tidak pernah berhenti karena jawaban AI yang aneh.
-5. Keluhan baru masuk ke **Tinjauan laporan**. Video yang ramai dibahas ditempatkan lebih dulu, lalu diurutkan menurut urgensi. Petugas memeriksa teks yang sudah disamarkan, memperbaiki hasil AI bila perlu, lalu menyetujui atau menolak dengan alasan.
+5. Video yang diklasifikasikan sebagai keluhan diputuskan otomatis: hanya video ramai dengan urgensi minimal 4 dan keyakinan AI minimal 0,75 yang disetujui. Video lain tidak ditampilkan, dengan alasan tersimpan. Laporan bukan video masuk ke **Tinjauan laporan** untuk diperiksa petugas.
 6. Hanya laporan yang disetujui masuk ke dashboard dan dikelompokkan menjadi isu. Daftar Laporan menempatkan video ramai di atas secara default, dengan pilihan urut paling mendesak dan terbaru. Laporan lama yang sudah tampil tetap disetujui saat migrasi dijalankan.
 
 ## 5. Teknologi

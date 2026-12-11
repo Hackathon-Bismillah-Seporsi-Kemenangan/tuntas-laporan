@@ -9,7 +9,7 @@
         <header class="flex flex-wrap items-end justify-between gap-4 border-b border-gray-200 pb-6">
             <div>
                 <h1 class="text-3xl font-semibold">Tinjauan laporan</h1>
-                <p class="mt-2 max-w-2xl text-sm leading-6 text-gray-600">Periksa hasil AI sebelum laporan ditampilkan di Ringkasan, Peta, Laporan, dan Isu. Identitas penulis tidak ditampilkan.</p>
+                <p class="mt-2 max-w-2xl text-sm leading-6 text-gray-600">Periksa hasil AI sebelum laporan ditampilkan di Ringkasan, Peta, Laporan, dan Isu. Video mendesak diputuskan otomatis oleh sistem. Identitas penulis tidak ditampilkan.</p>
             </div>
             <p class="rounded-lg bg-brand-50 px-4 py-2 text-sm font-medium text-brand-700">{{ $pendingCount }} menunggu tinjauan</p>
         </header>
@@ -75,13 +75,13 @@
                                 </div>
                             @endif
                             @if ($status === ReviewStatus::Pending)
-                                <p class="text-xs text-brand-700">{{ $post->urgency->value >= 4 ? 'Prioritas tinggi · ' : '' }}{{ $post->kecamatan ? '' : 'Lokasi perlu diperiksa · ' }}Belum diverifikasi petugas.</p>
+                                <p class="text-xs text-brand-700">{{ $post->rawPost?->media_type === 'video' ? 'Menunggu keputusan otomatis.' : (($post->urgency->value >= 4 ? 'Prioritas tinggi · ' : '').($post->kecamatan ? '' : 'Lokasi perlu diperiksa · ').'Belum diverifikasi petugas.') }}</p>
                             @elseif ($post->reviewed_at)
-                                <p class="text-xs text-gray-500">{{ $post->reviewer?->name ?? 'Petugas' }} · {{ $post->reviewed_at->timezone('Asia/Jakarta')->translatedFormat('j M Y, H.i') }} WIB{{ $post->review_note ? ' · '.$post->review_note : '' }}</p>
+                                <p class="text-xs text-gray-500">{{ $post->reviewer?->name ?? 'Sistem' }} · {{ $post->reviewed_at->timezone('Asia/Jakarta')->translatedFormat('j M Y, H.i') }} WIB{{ $post->review_note ? ' · '.$post->review_note : '' }}</p>
                             @endif
                         </div>
 
-                        @if ($status === ReviewStatus::Pending)
+                        @if ($status === ReviewStatus::Pending && $post->rawPost?->media_type !== 'video')
                             <form method="POST" action="{{ route('review.update', $post) }}" class="grid gap-4 text-sm">
                                 @csrf
                                 @method('PATCH')

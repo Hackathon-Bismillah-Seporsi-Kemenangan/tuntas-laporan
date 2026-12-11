@@ -65,20 +65,22 @@ it('shows video attention counts to help staff review a candidate', function () 
         ->assertDontSee('warga_rahasia');
 });
 
-it('does not allow staff to approve a video before it has enough attention', function () {
+it('reserves video publication decisions for the system', function () {
     $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'quiet-video',
         'media_type' => 'video', 'views' => 500, 'comments' => 2, 'shares' => 1]);
     $post = Post::factory()->create(['raw_post_id' => $raw->id, 'review_status' => ReviewStatus::Pending,
         'kecamatan' => null, 'location_precision' => null]);
 
-    $this->patch(route('review.update', $post), ['decision' => 'approved'])
-        ->assertSessionHasErrors('decision');
+    $this->get('/tinjauan')->assertOk()
+        ->assertSee('Menunggu keputusan otomatis.')
+        ->assertDontSee(route('review.update', $post));
+    $this->patch(route('review.update', $post), ['decision' => 'approved'])->assertForbidden();
     expect($post->fresh()->review_status)->toBe(ReviewStatus::Pending);
 
     $raw->update(['likes' => 500]);
-    $this->patch(route('review.update', $post), ['decision' => 'approved'])
-        ->assertRedirect(route('review.index'));
-    expect($post->fresh()->review_status)->toBe(ReviewStatus::Approved);
+    $this->patch(route('review.update', $post), ['decision' => 'approved'])->assertForbidden();
+    $this->patch(route('review.update', $post), ['decision' => 'rejected', 'note' => 'Tidak cocok'])->assertForbidden();
+    expect($post->fresh()->review_status)->toBe(ReviewStatus::Pending);
 });
 
 it('places widely discussed video candidates above ordinary reports in the review queue', function () {

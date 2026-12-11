@@ -38,6 +38,9 @@ return [
         'x' => ['views' => 3_000, 'likes' => 100, 'comments' => 10, 'shares' => 10],
     ],
 
+    // After the LLM says a video is a complaint, only urgent and sufficiently certain results publish automatically.
+    'video_auto_approval' => ['min_urgency' => 4, 'min_confidence' => 0.75],
+
     /*
     |--------------------------------------------------------------------------
     | Kecamatan
