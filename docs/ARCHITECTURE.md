@@ -82,6 +82,8 @@ Sumber dengan sinyal tinggi untuk Jember:
 
 ## 4. Skema Data
 
+Kanal web Laravel menerima aduan langsung di `/aduan`. Migrasi `2026_12_13_000000_create_citizen_reports.php` membuat `citizen_reports` (hash kode privat unik, kecamatan, patokan dan uraian tersamarkan, path foto privat opsional, kategori, OPD, relasi isu opsional, status) dan `citizen_report_updates` (riwayat status dan pesan untuk warga). Status aduan dikelola petugas di `/tinjauan/aduan` secara independen dari status isu. Pelacakan menggunakan POST dengan kode, tanpa akun warga. Foto JPEG/PNG diproses dengan ekstensi PHP GD, disimpan ulang sebagai JPEG tanpa metadata, dan hanya dapat dibuka petugas. Pengiriman dan tinjauan berjalan tanpa crawler atau LLM.
+
 ```sql
 -- Referensi wilayah
 CREATE TABLE kecamatan (

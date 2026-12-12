@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\CitizenReport;
+use App\Services\ComplaintPhoto;
+use App\Services\Privacy;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Throwable;
+
+class CitizenReportController extends Controller
+{
+    public function create(): Response
+    {
+        return response()->view('aduan.create', ['nonce' => (string) Str::uuid()])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function store(Request $request): RedirectResponse|JsonResponse
+    {
+        $data = $request->validate([
+            'submission' => ['required', 'uuid'],
+            'kecamatan' => ['required', Rule::in(array_keys(config('jember.kecamatan')))],
+            'landmark' => ['required', 'string', 'max:200'],
+            'description' => ['required', 'string', 'min:10', 'max:2000'],
+            'photo' => ['nullable', 'bail', 'file', 'max:6144', 'mimes:jpeg,png', 'dimensions:max_width=5500,max_height=5500'],
+        ], [
+            'kecamatan.*' => 'Pilih kecamatan di Kabupaten Jember.',
+            'landmark.*' => 'Tulis patokan lokasi, maksimal 200 karakter.',
+            'description.*' => 'Jelaskan kejadian dalam 10–2.000 karakter.',
+            'photo.*' => 'Pilih JPG atau PNG hingga 6 MB dan maksimal 5.500 piksel per sisi.',
+            'submission.*' => 'Muat ulang formulir lalu coba kembali.',
+        ]);
+        // A retry from this form and session always returns the same private receipt.
+        $digest = hash_hmac('sha256', $request->session()->token().'|'.$data['submission'], config('app.key'));
+        $code = strtoupper(substr($digest, 0, 20));
+        $photoPath = null;
+        try {
+            DB::transaction(function () use ($code, $data, $request, &$photoPath) {
+                $report = CitizenReport::firstOrCreate(['code_hash' => hash('sha256', $code)], [
+                    'kecamatan' => $data['kecamatan'],
+                    'landmark' => Privacy::mask($data['landmark']),
+                    'description' => Privacy::mask($data['description']),
+                    'status' => 'diterima',
+                ]);
+                if ($report->wasRecentlyCreated) {
+                    if ($request->hasFile('photo')) {
+                        $photoPath = ComplaintPhoto::store($request->file('photo'));
+                        $report->update(['photo_path' => $photoPath]);
+                    }
+                    $report->updates()->create(['status' => 'diterima']);
+                }
+            });
+        } catch (Throwable $error) {
+            if ($photoPath) {
+                Storage::disk('local')->delete($photoPath);
+            }
+            throw $error;
+        }
+        $request->session()->put('complaint_receipt', $code);
+
+        if ($request->expectsJson()) {
+            return response()->json(['receipt' => route('aduan.receipt')]);
+        }
+
+        return redirect()->route('aduan.receipt');
+    }
+
+    public function receipt(Request $request): Response|RedirectResponse
+    {
+        $code = $request->session()->get('complaint_receipt');
+        if (! $code) {
+            return redirect()->route('aduan.create');
+        }
+
+        return response()->view('aduan.receipt', ['code' => implode('-', str_split($code, 4))])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function track(Request $request): Response
+    {
+        $report = null;
+        $searched = $request->isMethod('post');
+        if ($searched && is_string($request->input('code'))) {
+            $code = strtoupper(str_replace(['-', ' '], '', trim($request->input('code'))));
+            if (preg_match('/^[A-F0-9]{20}$/D', $code)) {
+                $report = CitizenReport::with('updates')->where('code_hash', hash('sha256', $code))->first();
+            }
+        }
+
+        return response()->view('aduan.track', compact('report', 'searched'))->header('Cache-Control', 'no-store, private');
+    }
+}

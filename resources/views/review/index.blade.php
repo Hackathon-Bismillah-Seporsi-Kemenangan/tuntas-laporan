@@ -22,6 +22,7 @@
         </header>
 
         <nav aria-label="Status tinjauan" class="mt-6 flex flex-wrap gap-2 text-sm">
+            <a href="{{ route('aduan.review') }}" class="aduan-secondary"><x-icon name="messages" /> Aduan Web <x-icon name="arrow-right" /></a>
             @foreach (ReviewStatus::cases() as $option)
                 <a href="{{ route('review.index', ['status' => $option->value]) }}" @if ($status === $option) aria-current="page" @endif
                     @class(['rounded-lg border px-4 py-2', 'border-brand-300 bg-brand-50 font-medium text-brand-700' => $status === $option, 'border-gray-200 text-gray-600 hover:border-gray-300' => $status !== $option])>
