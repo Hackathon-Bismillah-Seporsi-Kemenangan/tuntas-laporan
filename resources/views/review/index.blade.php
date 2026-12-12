@@ -10,6 +10,13 @@
             <div>
                 <h1 class="text-3xl font-semibold">Tinjauan laporan</h1>
                 <p class="mt-2 max-w-2xl text-sm leading-6 text-gray-600">Periksa hasil AI sebelum laporan ditampilkan di Ringkasan, Peta, Laporan, dan Isu. Video mendesak diputuskan otomatis oleh sistem. Identitas penulis tidak ditampilkan.</p>
+                <ol aria-label="Asal data tinjauan" class="mt-4 flex flex-wrap items-center gap-2 text-xs text-gray-600">
+                    <li class="rounded-full bg-gray-100 px-3 py-1">1. Crawler mengambil postingan publik TikTok, Instagram, dan Threads</li>
+                    <li aria-hidden="true"><x-icon name="arrow-right" class="size-3.5 text-gray-400" /></li>
+                    <li class="rounded-full bg-gray-100 px-3 py-1">2. AI memilah keluhan</li>
+                    <li aria-hidden="true"><x-icon name="arrow-right" class="size-3.5 text-gray-400" /></li>
+                    <li class="rounded-full bg-brand-50 px-3 py-1 font-medium text-brand-700">3. Petugas meninjau di sini</li>
+                </ol>
             </div>
             <p class="rounded-lg bg-brand-50 px-4 py-2 text-sm font-medium text-brand-700">{{ $pendingCount }} menunggu tinjauan</p>
         </header>
@@ -40,8 +47,11 @@
                 <article class="overflow-hidden rounded-xl border border-gray-200 bg-white">
                     <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 sm:px-6">
                         <div>
-                            <p class="text-xs text-gray-500">{{ config('jember.platforms')[$post->platform] ?? $post->platform }} · {{ $post->posted_at->timezone('Asia/Jakarta')->translatedFormat('j M Y, H.i') }} WIB</p>
-                            <h2 class="mt-1 text-lg font-semibold">{{ $post->title }}</h2>
+                            <p class="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-2.5 py-0.5 text-xs font-medium text-gray-700">
+                                <x-icon name="search" class="size-3.5" />
+                                Hasil crawler · {{ config('jember.platforms')[$post->platform] ?? $post->platform }} · {{ match ($post->rawPost?->media_type) { 'video' => 'Video', 'comment' => 'Komentar', default => 'Postingan' } }}
+                            </p>
+                            <h2 class="mt-2 text-lg font-semibold">{{ $post->title }}</h2>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             @if ($post->trending_video)
@@ -55,25 +65,39 @@
 
                     <div class="grid gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                         <div class="space-y-4 text-sm">
-                            <div>
-                                <p class="font-medium text-gray-700">Teks sumber yang disamarkan</p>
-                                <blockquote class="mt-2 rounded-lg bg-gray-50 p-4 leading-6 text-gray-800">{{ $post->text_masked }}</blockquote>
-                            </div>
-                            <div>
-                                <p class="font-medium text-gray-700">Ringkasan AI</p>
+                            <section class="rounded-lg border border-gray-200 p-4">
+                                <h3 class="flex items-center gap-1.5 font-medium text-gray-900"><x-icon name="messages" class="text-gray-500" /> Data asli dari {{ config('jember.platforms')[$post->platform] ?? $post->platform }}</h3>
+                                <p class="mt-1 text-xs text-gray-500">
+                                    Diposting {{ $post->posted_at->timezone('Asia/Jakarta')->translatedFormat('j M Y, H.i') }} WIB
+                                    @if ($post->rawPost?->crawled_at)
+                                        · diambil crawler {{ $post->rawPost->crawled_at->timezone('Asia/Jakarta')->translatedFormat('j M Y, H.i') }} WIB
+                                    @endif
+                                </p>
+                                <blockquote class="mt-3 rounded-lg bg-gray-50 p-4 leading-6 text-gray-800">{{ $post->text_masked }}</blockquote>
+                                <p class="mt-2 text-xs text-gray-500">Username, nomor HP, dan NIK sudah disamarkan.</p>
+                                @if ($post->rawPost?->url)
+                                    <a href="{{ route('review.source', $post) }}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+                                        {{ match ($post->rawPost->media_type) { 'video' => 'Tonton video asli', 'comment' => 'Lihat komentar asli', default => 'Buka postingan asli' } }} di {{ config('jember.platforms')[$post->platform] ?? $post->platform }}
+                                        <x-icon name="arrow-up-right" class="size-3.5" />
+                                        <span class="sr-only">(tab baru)</span>
+                                    </a>
+                                @endif
+                                @if ($post->rawPost?->media_type === 'video')
+                                    <div class="mt-3 rounded-lg border border-brand-100 bg-brand-50 p-3 text-xs text-gray-700">
+                                        <p class="font-medium">Perhatian pada video saat diambil</p>
+                                        <p class="mt-1">{{ $post->rawPost->views === null ? '—' : \Illuminate\Support\Number::format($post->rawPost->views, locale: 'id') }} tayangan · {{ $post->rawPost->likes === null ? '—' : \Illuminate\Support\Number::format($post->rawPost->likes, locale: 'id') }} suka · {{ $post->rawPost->comments === null ? '—' : \Illuminate\Support\Number::format($post->rawPost->comments, locale: 'id') }} komentar · {{ $post->rawPost->shares === null ? '—' : \Illuminate\Support\Number::format($post->rawPost->shares, locale: 'id') }} dibagikan</p>
+                                    </div>
+                                @endif
+                            </section>
+                            <section class="rounded-lg border border-gray-200 p-4">
+                                <h3 class="flex items-center gap-1.5 font-medium text-gray-900"><x-icon name="sparkles" class="text-gray-500" /> Hasil klasifikasi AI</h3>
                                 <p class="mt-2 leading-6 text-gray-800">{{ $post->summary ?: $post->title }}</p>
-                            </div>
-                            <div class="flex flex-wrap gap-2 text-xs text-gray-600">
-                                <span class="rounded-full bg-gray-100 px-3 py-1">{{ $post->category->label() }}</span>
-                                <span class="rounded-full bg-gray-100 px-3 py-1">{{ $post->kecamatan ?: 'Lokasi belum diketahui' }}</span>
-                                <span class="rounded-full bg-gray-100 px-3 py-1">Keyakinan AI: {{ $post->confidence === null ? 'tidak tersedia' : round($post->confidence * 100).'%' }}</span>
-                            </div>
-                            @if ($post->rawPost?->media_type === 'video')
-                                <div class="rounded-lg border border-brand-100 bg-brand-50 p-3 text-xs text-gray-700">
-                                    <p class="font-medium">Perhatian pada video saat diambil</p>
-                                    <p class="mt-1">{{ $post->rawPost->views === null ? '—' : \Illuminate\Support\Number::format($post->rawPost->views, locale: 'id') }} tayangan · {{ $post->rawPost->likes === null ? '—' : \Illuminate\Support\Number::format($post->rawPost->likes, locale: 'id') }} suka · {{ $post->rawPost->comments === null ? '—' : \Illuminate\Support\Number::format($post->rawPost->comments, locale: 'id') }} komentar · {{ $post->rawPost->shares === null ? '—' : \Illuminate\Support\Number::format($post->rawPost->shares, locale: 'id') }} dibagikan</p>
+                                <div class="mt-3 flex flex-wrap gap-2 text-xs text-gray-600">
+                                    <span class="rounded-full bg-gray-100 px-3 py-1">{{ $post->category->label() }}</span>
+                                    <span class="rounded-full bg-gray-100 px-3 py-1">{{ $post->kecamatan ?: 'Lokasi belum diketahui' }}</span>
+                                    <span class="rounded-full bg-gray-100 px-3 py-1">Keyakinan AI: {{ $post->confidence === null ? 'tidak tersedia' : round($post->confidence * 100).'%' }}</span>
                                 </div>
-                            @endif
+                            </section>
                             @if ($status === ReviewStatus::Pending)
                                 <p class="text-xs text-brand-700">{{ $post->rawPost?->media_type === 'video' ? 'Menunggu keputusan otomatis.' : (($post->urgency->value >= 4 ? 'Prioritas tinggi · ' : '').($post->kecamatan ? '' : 'Lokasi perlu diperiksa · ').'Belum diverifikasi petugas.') }}</p>
                             @elseif ($post->reviewed_at)
@@ -86,6 +110,7 @@
                                 @csrf
                                 @method('PATCH')
                                 <input type="hidden" name="review_post_id" value="{{ $post->id }}">
+                                <h3 class="flex items-center gap-1.5 font-medium text-gray-900"><x-icon name="shield-check" class="text-gray-500" /> Keputusan petugas <span class="font-normal text-gray-500">· koreksi hasil AI bila perlu</span></h3>
                                 <label class="grid gap-1.5">Judul
                                     <input name="title" type="text" maxlength="150" required value="{{ $useOld ? old('title') : $post->title }}" class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none">
                                 </label>

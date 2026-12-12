@@ -65,6 +65,24 @@ it('shows video attention counts to help staff review a candidate', function () 
         ->assertDontSee('warga_rahasia');
 });
 
+it('links staff to the original post for any review status without exposing the url', function () {
+    $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'video-2', 'media_type' => 'video',
+        'url' => 'https://www.tiktok.com/@warga_rahasia/video/2']);
+    $post = Post::factory()->create(['raw_post_id' => $raw->id, 'platform' => 'tiktok', 'review_status' => ReviewStatus::Pending]);
+
+    $this->get('/tinjauan')->assertOk()
+        ->assertSee(route('review.source', $post))
+        ->assertSee('Tonton video asli di TikTok')
+        ->assertDontSee('warga_rahasia');
+
+    $post->update(['review_status' => ReviewStatus::Rejected]);
+    $this->get(route('review.source', $post))->assertRedirect('https://www.tiktok.com/@warga_rahasia/video/2');
+    $this->get(route('review.source', Post::factory()->create()))->assertNotFound();
+
+    auth()->logout();
+    $this->get(route('review.source', $post))->assertRedirect('/login');
+});
+
 it('reserves video publication decisions for the system', function () {
     $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'quiet-video',
         'media_type' => 'video', 'views' => 500, 'comments' => 2, 'shares' => 1]);

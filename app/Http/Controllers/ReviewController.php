@@ -26,7 +26,7 @@ class ReviewController extends Controller
 
         return view('review.index', [
             'posts' => Post::where('review_status', $status)
-                ->with(['reviewer:id,name', 'rawPost:id,media_type,views,likes,comments,shares'])
+                ->with(['reviewer:id,name', 'rawPost:id,media_type,views,likes,comments,shares,crawled_at,url'])
                 ->withExists(['rawPost as trending_video' => fn (Builder $query) => $trend->constrainRawVideoQuery($query)])
                 ->orderByDesc('trending_video')
                 ->orderByDesc('urgency')
@@ -86,5 +86,15 @@ class ReviewController extends Controller
         }
 
         return redirect()->route('review.index');
+    }
+
+    /**
+     * Original social media post for any review status, so staff can check the video or photo before deciding.
+     */
+    public function source(Post $post): RedirectResponse
+    {
+        abort_unless($post->rawPost?->url, 404);
+
+        return redirect()->away($post->rawPost->url);
     }
 }
