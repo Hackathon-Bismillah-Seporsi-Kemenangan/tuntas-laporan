@@ -1,5 +1,17 @@
 @import 'tailwindcss';
 
+@layer components {
+    .aduan-field {
+        @apply mt-2 block min-h-12 w-full rounded-xl border border-gray-300 bg-white px-3.5 py-3 text-base font-normal text-gray-900 outline-none placeholder:text-gray-500 focus:border-brand-600 focus:ring-2 focus:ring-brand-100;
+    }
+    .aduan-primary {
+        @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-60;
+    }
+    .aduan-secondary {
+        @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50;
+    }
+}
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../../app/Enums/*.php';
