@@ -167,3 +167,42 @@ it('rejects invalid review corrections without publishing the report', function 
 
     expect($post->fresh()->review_status)->toBe(ReviewStatus::Pending);
 });
+
+it('lets staff reopen an approved report, which leaves the dashboard until decided again', function () {
+    $issue = Issue::create(['title' => 'Air Bersih di Ambulu', 'category' => Category::AirBersih, 'kecamatan' => 'Ambulu']);
+    $post = Post::factory()->create(['title' => 'Air mati salah disetujui', 'review_status' => ReviewStatus::Approved,
+        'issue_id' => $issue->id, 'reviewed_by' => $this->user->id, 'reviewed_at' => now(), 'posted_at' => now()]);
+
+    $this->get('/tinjauan?status=approved')->assertSee(route('review.reopen', $post));
+    $this->patch(route('review.reopen', $post))->assertRedirect(route('review.index'));
+
+    expect($post->fresh())
+        ->review_status->toBe(ReviewStatus::Pending)
+        ->issue_id->toBeNull()
+        ->reviewed_by->toBeNull()
+        ->reviewed_at->toBeNull();
+    $this->get('/laporan')->assertDontSee('Air mati salah disetujui');
+    $this->get('/tinjauan')->assertSee('Air mati salah disetujui');
+});
+
+it('lets staff reopen a rejected report', function () {
+    $post = Post::factory()->create(['review_status' => ReviewStatus::Rejected, 'review_note' => 'Bukan keluhan']);
+
+    $this->patch(route('review.reopen', $post))->assertRedirect(route('review.index'));
+
+    expect($post->fresh())->review_status->toBe(ReviewStatus::Pending)->review_note->toBeNull();
+});
+
+it('keeps video decisions with the system and ignores reopening a pending report', function () {
+    $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'decided-video', 'media_type' => 'video']);
+    $video = Post::factory()->create(['raw_post_id' => $raw->id, 'review_status' => ReviewStatus::Rejected]);
+    $pending = Post::factory()->create(['review_status' => ReviewStatus::Pending]);
+
+    $this->get('/tinjauan?status=rejected')->assertDontSee(route('review.reopen', $video));
+    $this->patch(route('review.reopen', $video))->assertForbidden();
+    $this->patch(route('review.reopen', $pending))->assertNotFound();
+
+    auth()->logout();
+    $this->patch(route('review.reopen', $video))->assertRedirect('/login');
+    expect($video->fresh()->review_status)->toBe(ReviewStatus::Rejected);
+});

@@ -103,6 +103,13 @@
                             @elseif ($post->reviewed_at)
                                 <p class="text-xs text-gray-500">{{ $post->reviewer?->name ?? 'Sistem' }} · {{ $post->reviewed_at->timezone('Asia/Jakarta')->translatedFormat('j M Y, H.i') }} WIB{{ $post->review_note ? ' · '.$post->review_note : '' }}</p>
                             @endif
+                            @if ($status !== ReviewStatus::Pending && $post->rawPost?->media_type !== 'video')
+                                <form method="POST" action="{{ route('review.reopen', $post) }}" onsubmit="return confirm('Kembalikan laporan ini ke antrean tinjauan? Laporan akan disembunyikan dari dashboard sampai diputuskan lagi.')">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" class="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">Buka ulang untuk ditinjau</button>
+                                </form>
+                            @endif
                         </div>
 
                         @if ($status === ReviewStatus::Pending && $post->rawPost?->media_type !== 'video')

@@ -39,7 +39,8 @@ return [
     ],
 
     // After the LLM says a video is a complaint, only urgent and sufficiently certain results publish automatically.
-    'video_auto_approval' => ['min_urgency' => 4, 'min_confidence' => 0.75],
+    // A video with attention at viral_multiplier x its trending threshold is evidence enough for viral_min_urgency.
+    'video_auto_approval' => ['min_urgency' => 4, 'min_confidence' => 0.75, 'viral_multiplier' => 3, 'viral_min_urgency' => 3],
 
     /*
     |--------------------------------------------------------------------------

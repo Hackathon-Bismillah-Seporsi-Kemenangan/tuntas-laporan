@@ -12,7 +12,10 @@ class VideoTrend
 {
     private const METRICS = ['views', 'likes', 'comments', 'shares'];
 
-    public function qualifies(string $platform, ?int $views, ?int $comments, ?int $shares, ?int $likes = null): bool
+    /**
+     * @param  float  $factor  Multiplies every threshold, e.g. 3 for "three times the trending level".
+     */
+    public function qualifies(string $platform, ?int $views, ?int $comments, ?int $shares, ?int $likes = null, float $factor = 1): bool
     {
         $thresholds = config("jember.video_trending.{$platform}");
 
@@ -23,7 +26,7 @@ class VideoTrend
         $counts = compact('views', 'likes', 'comments', 'shares');
 
         foreach (self::METRICS as $metric) {
-            if ($counts[$metric] !== null && $counts[$metric] >= $thresholds[$metric]) {
+            if ($counts[$metric] !== null && $counts[$metric] >= $thresholds[$metric] * $factor) {
                 return true;
             }
         }

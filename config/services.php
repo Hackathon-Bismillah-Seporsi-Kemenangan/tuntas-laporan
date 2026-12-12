@@ -23,11 +23,14 @@ return [
         'url' => env('LLM_BASE_URL', 'http://127.0.0.1:1234/v1'),
         'model' => env('LLM_MODEL', 'qwen/qwen3.5-9b'),
         'key' => env('LLM_API_KEY'),
+        // Qwen on Ollama/LM Studio needs "none" to answer under a JSON schema. Leave it empty for Gemini 3+, which cannot turn thinking off.
+        'reasoning_effort' => env('LLM_REASONING_EFFORT', 'none'),
         // Used when the primary is unreachable or errors, e.g. Ollama on another laptop down -> LM Studio on this Mac. Leave LLM_FALLBACK_BASE_URL empty to disable.
         'fallback' => [
             'url' => env('LLM_FALLBACK_BASE_URL'),
             'model' => env('LLM_FALLBACK_MODEL', 'qwen/qwen3.5-9b'),
             'key' => env('LLM_FALLBACK_API_KEY'),
+            'reasoning_effort' => env('LLM_FALLBACK_REASONING_EFFORT', 'none'),
         ],
     ],
 

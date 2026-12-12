@@ -89,6 +89,24 @@ class ReviewController extends Controller
     }
 
     /**
+     * Send a staff decision back to the queue so it can be decided again. Videos stay with the system decision.
+     */
+    public function reopen(Post $post): RedirectResponse
+    {
+        DB::transaction(function () use ($post) {
+            $candidate = Post::lockForUpdate()->findOrFail($post->id);
+            abort_if($candidate->review_status === ReviewStatus::Pending, 404);
+            abort_if($candidate->rawPost?->media_type === 'video', 403);
+
+            // Leaving the approved set is enough to drop it from the dashboard and its issue counts.
+            $candidate->update(['review_status' => ReviewStatus::Pending, 'issue_id' => null,
+                'reviewed_by' => null, 'reviewed_at' => null, 'review_note' => null]);
+        });
+
+        return redirect()->route('review.index');
+    }
+
+    /**
      * Original social media post for any review status, so staff can check the video or photo before deciding.
      */
     public function source(Post $post): RedirectResponse

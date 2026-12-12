@@ -23,3 +23,11 @@ it('waits when video engagement is below every threshold or unavailable', functi
         ->and($trend->qualifies('threads', 2_999, 9, 9))->toBeFalse()
         ->and($trend->qualifies('unknown', 1_000_000, 1_000, 1_000))->toBeFalse();
 });
+
+it('scales every threshold by a factor, for viral attention', function () {
+    $trend = new VideoTrend;
+
+    expect($trend->qualifies('tiktok', 30_000, 0, 0, factor: 3))->toBeTrue()
+        ->and($trend->qualifies('tiktok', 29_999, 74, 89, 1_499, factor: 3))->toBeFalse()
+        ->and($trend->qualifies('threads', null, 30, null, factor: 3))->toBeTrue();
+});

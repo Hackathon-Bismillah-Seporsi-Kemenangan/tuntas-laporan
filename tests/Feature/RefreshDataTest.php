@@ -15,7 +15,7 @@ beforeEach(function () {
 it('starts one background refresh, even when clicked twice', function () {
     Queue::fake();
 
-    $this->postJson('/perbarui')->assertOk()->assertJson(['state' => 'running', 'step' => 0, 'total' => 2]);
+    $this->postJson('/perbarui')->assertOk()->assertJson(['state' => 'running', 'step' => 0, 'total' => 3]);
     $this->postJson('/perbarui')->assertOk();
 
     Queue::assertPushed(RefreshData::class, 1);
@@ -46,12 +46,13 @@ it('runs every crawler and the classifier, and keeps going when one platform fai
     Artisan::shouldReceive('call')->once()->with('crawl:instagram', Mockery::any())->andThrow(new RuntimeException('Apify down'));
     Artisan::shouldReceive('call')->once()->with('crawl:threads', Mockery::any())->andReturn(0);
     Artisan::shouldReceive('call')->once()->with('pipeline:classify', [])->andReturn(1);
+    Artisan::shouldReceive('call')->once()->with('pipeline:decide-videos', [])->andReturn(0);
 
     (new RefreshData(startRun()))->handle();
 
     expect(RefreshData::status())->toMatchArray([
         'state' => 'done',
-        'step' => 2,
+        'step' => 3,
         'pid' => null,
         'errors' => ['Mengambil data Instagram gagal', 'Mengklasifikasi laporan dengan AI gagal'],
     ]);
@@ -68,6 +69,7 @@ it('stops after the current step when Hentikan is clicked', function () {
     Artisan::shouldReceive('call')->once()->with('crawl:instagram', Mockery::any())->andReturn(0);
     Artisan::shouldReceive('call')->once()->with('crawl:threads', Mockery::any())->andReturn(0);
     Artisan::shouldReceive('call')->never()->with('pipeline:classify', Mockery::any());
+    Artisan::shouldReceive('call')->never()->with('pipeline:decide-videos', Mockery::any());
 
     (new RefreshData($runId))->handle();
 

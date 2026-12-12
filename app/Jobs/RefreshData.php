@@ -28,6 +28,8 @@ class RefreshData implements ShouldQueue
             'crawl:threads' => 'Mengambil data Threads',
         ]],
         ['Mengklasifikasi laporan dengan AI', ['pipeline:classify' => 'Mengklasifikasi laporan dengan AI']],
+        // After the crawl refreshed view and like counts, so a video that went viral since its rejection is approved.
+        ['Memeriksa ulang video yang makin ramai', ['pipeline:decide-videos' => 'Memeriksa ulang video yang makin ramai']],
     ];
 
     private const CRAWL_OPTIONS = ['--limit' => 10, '--comments' => 10, '--days' => 7];

@@ -22,6 +22,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/tinjauan', [ReviewController::class, 'index'])->name('review.index');
     Route::patch('/tinjauan/{post}', [ReviewController::class, 'update'])->name('review.update');
     Route::get('/tinjauan/{post}/sumber', [ReviewController::class, 'source'])->name('review.source');
+    Route::patch('/tinjauan/{post}/buka-ulang', [ReviewController::class, 'reopen'])->name('review.reopen');
     Route::post('/isu/{issue}/catatan', [IsuController::class, 'storeNote'])->name('isu.notes.store');
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
     Route::patch('/laporan/{post}/status', [LaporanController::class, 'updateStatus'])->name('laporan.status');

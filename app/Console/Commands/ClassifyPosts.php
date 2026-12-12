@@ -45,8 +45,7 @@ class ClassifyPosts extends Command
         // Emoji-only and very short texts carry no complaint; skip them without an LLM call.
         [$substantive, $tooShort] = $eligible->partition(fn (RawPost $p) => preg_match_all('/\p{L}/u', Privacy::mask($p->text)) >= 12);
         $candidates = $limit > 0 ? $substantive->take($limit) : $substantive;
-        [$system, $schema] = [$this->systemPrompt(), $this->schema()];
-        $cacheVersion = hash('sha256', $system.json_encode($schema));
+        $cacheVersion = $llm->version();
         $stats = ['complaints' => 0, 'skipped' => $tooShort->count(), 'waiting_for_trend' => $waiting->count(), 'not_complaint' => 0, 'missing' => 0];
         RawPost::whereKey($tooShort->modelKeys())->update(['processed' => true]);
 
@@ -72,7 +71,7 @@ class ClassifyPosts extends Command
                 ->unique(fn (RawPost $raw) => $keys[$raw->id]);
 
             try {
-                $llmResults = $uncached->isEmpty() ? collect() : collect($llm->json($system, $this->userPrompt($uncached, $parents), $schema)['items'] ?? [])->keyBy('id');
+                $llmResults = $uncached->isEmpty() ? collect() : collect($llm->classify($uncached->map(fn (RawPost $raw) => $this->classificationInput($raw, $parents))->values()->all()))->keyBy('id');
             } catch (Throwable $e) {
                 $bar->clear();
                 $this->error('LLM call failed, stopping. Unprocessed posts stay pending: '.$e->getMessage());
@@ -204,15 +203,6 @@ class ClassifyPosts extends Command
         ];
     }
 
-    private function systemPrompt(): string
-    {
-        return strtr(file_get_contents(resource_path('prompts/classify.md')), [
-            '{categories}' => collect(Category::cases())->map(fn (Category $c) => "  - {$c->value}: {$c->label()}")->join("\n"),
-            '{kecamatan}' => '  '.implode(', ', array_keys(config('jember.kecamatan'))),
-            '{opd}' => collect(config('jember.opd'))->map(fn (string $opd) => "  - {$opd}")->join("\n"),
-        ]);
-    }
-
     /**
      * @param  Collection<string, RawPost>  $parents
      */
@@ -260,50 +250,5 @@ class ClassifyPosts extends Command
                 : null,
             'lokasi_tag' => Privacy::mask(is_string($location) ? $location : null),
         ]);
-    }
-
-    /**
-     * @param  Collection<int, RawPost>  $batch
-     * @param  Collection<string, RawPost>  $parents
-     */
-    private function userPrompt(Collection $batch, Collection $parents): string
-    {
-        $items = $batch->map(fn (RawPost $raw) => $this->classificationInput($raw, $parents))->values();
-
-        return "Klasifikasikan item berikut:\n".json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function schema(): array
-    {
-        $nullableEnum = fn (array $values) => ['anyOf' => [['type' => 'string', 'enum' => $values], ['type' => 'null']]];
-
-        return [
-            'type' => 'object',
-            'properties' => [
-                'items' => [
-                    'type' => 'array',
-                    'items' => [
-                        'type' => 'object',
-                        'properties' => [
-                            'id' => ['type' => 'integer'],
-                            'is_complaint' => ['type' => 'boolean'],
-                            'title' => ['type' => 'string'],
-                            'summary' => ['type' => 'string'],
-                            'category' => ['type' => 'string', 'enum' => array_column(Category::cases(), 'value')],
-                            'urgency' => ['type' => 'integer', 'enum' => array_column(Urgency::cases(), 'value')],
-                            'kecamatan' => $nullableEnum(array_keys(config('jember.kecamatan'))),
-                            'desa' => ['type' => ['string', 'null']],
-                            'opd' => $nullableEnum(config('jember.opd')),
-                            'confidence' => ['type' => 'number'],
-                        ],
-                        'required' => ['id', 'is_complaint', 'title', 'summary', 'category', 'urgency', 'kecamatan', 'desa', 'opd', 'confidence'],
-                    ],
-                ],
-            ],
-            'required' => ['items'],
-        ];
     }
 }
