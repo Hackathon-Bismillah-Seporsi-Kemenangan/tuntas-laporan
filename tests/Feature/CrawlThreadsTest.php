@@ -20,6 +20,8 @@ function threadsPost(array $overrides = []): array
         'like_count' => 114,
         'reply_count' => 16,
         'repost_count' => 2,
+        'quote_count' => 1,
+        'share_count' => 3,
         'view_count' => 5330,
         ...$overrides,
     ];
@@ -38,7 +40,8 @@ beforeEach(function () {
         ['item_type' => 'original_post', 'post_code' => 'Dfy48HfkxJA', 'reply_id' => null, 'source_post_url' => 'https://www.threads.com/@dwiwilis24/post/Dfy48HfkxJA', 'text_content' => 'Jember badai 🥲'],
         ['item_type' => 'reply', 'reply_id' => 'Dfy5XP5k8Ua', 'reply_url' => 'https://www.threads.com/@dinavers._/post/Dfy5XP5k8Ua',
             'source_post_url' => 'https://www.threads.com/@dwiwilis24/post/Dfy48HfkxJA', 'author_username' => 'dinavers._',
-            'text_content' => 'Tau pohon gede yang di semanggi, roboh jebol seakar akarnya', 'created_at' => '2026-11-16T09:30:12.000Z', 'like_count' => 15, 'reply_count' => 1],
+            'text_content' => 'Tau pohon gede yang di semanggi, roboh jebol seakar akarnya', 'created_at' => '2026-11-16T09:30:12.000Z', 'like_count' => 15, 'reply_count' => 1,
+            'repost_count' => 0, 'quote_count' => 0, 'share_count' => 2],
     ];
 
     Http::fake([
@@ -59,13 +62,14 @@ it('stores threads posts and replies in raw_posts', function () {
         ->and($post->author_handle)->toBe('dwiwilis24')
         ->and($post->media_type)->toBe('video')
         ->and($post->posted_at->toIso8601String())->toBe('2026-11-16T08:07:57+00:00')
-        ->and([$post->likes, $post->comments, $post->shares, $post->views])->toBe([114, 16, 2, 5330]);
+        ->and([$post->likes, $post->comments, $post->shares, $post->views])->toBe([114, 16, 6, 5330]);
 
     $reply = RawPost::where('platform_post_id', 'Dfy5XP5k8Ua')->sole();
     expect($reply->parent_post_id)->toBe('Dfy48HfkxJA')
         ->and($reply->media_type)->toBe('comment')
         ->and($reply->author_handle)->toBe('dinavers._')
-        ->and($reply->text)->toStartWith('Tau pohon gede');
+        ->and($reply->text)->toStartWith('Tau pohon gede')
+        ->and([$reply->likes, $reply->shares, $reply->views])->toBe([15, 2, null]);
 
     expect(RawPost::count())->toBe(3);
 
@@ -80,9 +84,9 @@ it('stores threads posts and replies in raw_posts', function () {
 it('skips replies on quiet Threads videos while keeping text replies', function () {
     $this->threadsPosts = [
         threadsPost(['post_code' => 'quiet', 'post_url' => 'https://www.threads.com/post/quiet',
-            'view_count' => 500, 'like_count' => 5, 'reply_count' => 2, 'repost_count' => 1]),
+            'view_count' => 500, 'like_count' => 5, 'reply_count' => 2, 'repost_count' => 1, 'quote_count' => 0, 'share_count' => 0]),
         threadsPost(['post_code' => 'discussed', 'post_url' => 'https://www.threads.com/post/discussed',
-            'view_count' => 500, 'reply_count' => 10, 'repost_count' => 1]),
+            'view_count' => 500, 'reply_count' => 10, 'repost_count' => 1, 'quote_count' => 0, 'share_count' => 0]),
         threadsPost(['post_code' => 'text', 'post_url' => 'https://www.threads.com/post/text',
             'media_type' => 'text']),
     ];

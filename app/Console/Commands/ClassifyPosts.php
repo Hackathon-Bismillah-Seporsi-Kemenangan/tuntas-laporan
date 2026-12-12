@@ -196,9 +196,8 @@ class ClassifyPosts extends Command
             'opd' => in_array($result['opd'] ?? null, config('jember.opd'), true) ? $result['opd'] : null,
             'likes' => $raw->likes ?? 0,
             'comments' => $raw->comments ?? 0,
-            'confidence' => is_numeric($result['confidence'] ?? null)
-                && (float) $result['confidence'] >= 0 && (float) $result['confidence'] <= 1
-                    ? (float) $result['confidence'] : null,
+            'confidence' => $this->fraction($result['confidence'] ?? null),
+            'authenticity' => $this->fraction($result['authenticity'] ?? null),
             'posted_at' => $raw->posted_at ?? $raw->crawled_at,
         ];
     }
@@ -230,7 +229,16 @@ class ClassifyPosts extends Command
             'desa' => is_string($result['desa'] ?? null) ? $result['desa'] : null,
             'opd' => is_string($result['opd'] ?? null) ? $result['opd'] : null,
             'confidence' => $result['confidence'] ?? null,
+            'authenticity' => $result['authenticity'] ?? null,
         ];
+    }
+
+    /**
+     * A 0–1 score from the LLM, or null when it is missing or out of range.
+     */
+    private function fraction(mixed $value): ?float
+    {
+        return is_numeric($value) && (float) $value >= 0 && (float) $value <= 1 ? (float) $value : null;
     }
 
     /**

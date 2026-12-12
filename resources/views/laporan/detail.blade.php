@@ -62,9 +62,12 @@
     <section class="mt-5 border-b border-gray-100 pb-5 text-sm">
         <p class="text-gray-600">Sumber laporan</p>
         <p class="mt-2">Sumber: {{ config('jember.platforms')[$post->platform] ?? $post->platform }} · {{ $post->posted_at->timezone('Asia/Jakarta')->translatedFormat('j M Y, H.i') }} WIB</p>
-        <p class="mt-2 flex gap-4 text-xs text-gray-600">
-            <span class="flex items-center gap-1"><x-icon name="heart" class="size-3.5" /> {{ $post->likesLabel() }} suka</span>
-            <span class="flex items-center gap-1"><x-icon name="message-circle" class="size-3.5" /> {{ $post->rawPost?->comments ?? $post->comments }} komentar</span>
+        <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
+            @foreach (['views' => ['eye', 'tayangan'], 'likes' => ['heart', 'suka'], 'comments' => ['message-circle', 'komentar'], 'shares' => ['share', 'dibagikan']] as $metric => [$icon, $label])
+                @if ($count = $post->countLabel($metric))
+                    <span class="flex items-center gap-1"><x-icon :name="$icon" class="size-3.5" /> {{ $count }} {{ $label }}</span>
+                @endif
+            @endforeach
         </p>
         @if ($post->rawPost?->url)
             <a href="{{ route('laporan.source', $post) }}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center gap-1 text-brand-700 hover:underline">
@@ -73,15 +76,37 @@
         @endif
     </section>
 
-    @if ($post->confidence !== null)
+    @if ($post->confidence !== null || $post->authenticity !== null)
         <section class="mt-6 rounded-lg bg-brand-50 p-4 text-sm">
-            <div class="flex items-center justify-between">
-                <p class="text-xs text-gray-600">Keyakinan klasifikasi AI</p>
-                <p class="text-lg text-brand-700">{{ round($post->confidence * 100) }}%</p>
-            </div>
-            <div class="mt-3 h-1 rounded-full bg-brand-100">
-                <div class="h-1 rounded-full bg-brand-600" style="width: {{ round($post->confidence * 100) }}%"></div>
-            </div>
+            @if ($post->confidence !== null)
+                <div class="flex items-center justify-between">
+                    <p class="text-xs text-gray-600">Keyakinan klasifikasi AI</p>
+                    <p class="text-lg text-brand-700">{{ round($post->confidence * 100) }}%</p>
+                </div>
+                <div class="mt-3 h-1 rounded-full bg-brand-100">
+                    <div class="h-1 rounded-full bg-brand-600" style="width: {{ round($post->confidence * 100) }}%"></div>
+                </div>
+            @endif
+
+            @if ($post->authenticity !== null)
+                @php
+                    [$verdict, $text, $bar] = match (true) {
+                        $post->authenticity >= 0.7 => ['Kemungkinan asli', 'text-green-700', 'bg-green-600'],
+                        $post->authenticity >= 0.4 => ['Perlu dicek', 'text-amber-700', 'bg-amber-500'],
+                        default => ['Diragukan, kemungkinan hoaks', 'text-red-700', 'bg-red-600'],
+                    };
+                @endphp
+                <div class="mt-4 flex items-center justify-between">
+                    <p class="text-xs text-gray-600">Keaslian konten</p>
+                    <p class="text-lg {{ $text }}">{{ round($post->authenticity * 100) }}%</p>
+                </div>
+                <div class="mt-3 h-1 rounded-full bg-gray-200">
+                    <div class="h-1 rounded-full {{ $bar }}" style="width: {{ round($post->authenticity * 100) }}%"></div>
+                </div>
+                <p class="mt-2 text-xs font-medium {{ $text }}">{{ $verdict }}</p>
+                <p class="mt-1 text-xs text-gray-500">Perkiraan AI dari isi teks, bukan cek fakta.</p>
+            @endif
+
             <p class="mt-4 text-gray-400" title="Segera hadir">Koreksi klasifikasi →</p>
         </section>
     @endif

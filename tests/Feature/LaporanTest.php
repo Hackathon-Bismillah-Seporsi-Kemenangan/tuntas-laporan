@@ -57,11 +57,36 @@ it('shows trending videos first by default and preserves urgency and newest sort
     $this->get('/laporan?hari=0')->assertOk()
         ->assertSeeInOrder(['Video banyak disukai', 'Laporan biasa mendesak'])
         ->assertSee('Ramai')
-        ->assertSee('♡ 500');
+        ->assertSee('500');
     $this->get('/laporan?hari=0&urut=mendesak')->assertOk()
         ->assertSeeInOrder(['Laporan biasa mendesak', 'Video banyak disukai']);
     $this->get('/laporan?hari=0&urut=terbaru')->assertOk()
         ->assertSeeInOrder(['Laporan biasa mendesak', 'Video banyak disukai']);
+});
+
+it('ranks reports by attention relative to each platform threshold', function () {
+    $report = fn (string $title, string $platform, array $metrics, int $daysAgo) => Post::factory()->create([
+        'title' => $title, 'urgency' => Urgency::Tinggi, 'posted_at' => now()->subDays($daysAgo),
+        'raw_post_id' => RawPost::create(['platform' => $platform, 'platform_post_id' => $title, 'media_type' => 'video', ...$metrics])->id,
+    ]);
+    $report('Baru tapi sepi', 'tiktok', ['views' => 7_595, 'likes' => 34, 'comments' => 0, 'shares' => 36], 0);
+    $report('Video viral lama', 'tiktok', ['views' => 237_700, 'likes' => 3_914, 'comments' => 258, 'shares' => 568], 5);
+    // 6,000 Threads views and 200 likes are twice their thresholds, more than the quiet TikTok video's 2.
+    $report('Threads ramai', 'threads', ['views' => 6_000, 'likes' => 200], 1);
+
+    $this->get('/laporan?hari=0')->assertOk()
+        ->assertSeeInOrder(['Video viral lama', 'Threads ramai', 'Baru tapi sepi']);
+    $this->get('/laporan?hari=0&urut=mendesak')->assertOk()
+        ->assertSeeInOrder(['Video viral lama', 'Threads ramai', 'Baru tapi sepi']);
+});
+
+it('puts the newer report first when attention is equal', function () {
+    foreach (['Video kemarin' => 1, 'Video hari ini' => 0, 'Video minggu lalu' => 6] as $title => $daysAgo) {
+        Post::factory()->create(['title' => $title, 'urgency' => Urgency::Tinggi, 'posted_at' => now()->subDays($daysAgo),
+            'raw_post_id' => RawPost::create(['platform' => 'tiktok', 'platform_post_id' => $title, 'media_type' => 'video', 'views' => 20_000])->id]);
+    }
+
+    $this->get('/laporan?hari=0')->assertSeeInOrder(['Video hari ini', 'Video kemarin', 'Video minggu lalu']);
 });
 
 it('places a liked video on the first page before paginating ordinary reports', function () {
@@ -108,6 +133,34 @@ it('shows the detail panel without exposing the source url', function () {
         ->assertDontSee('@warga');
 });
 
+it('shows the AI classification confidence and content authenticity', function () {
+    $post = Post::factory()->create(['confidence' => 0.9, 'authenticity' => 0.25]);
+    $unscored = Post::factory()->create(['confidence' => 0.8, 'authenticity' => null]);
+
+    $this->get("/laporan?laporan={$post->id}")
+        ->assertSeeInOrder(['Keyakinan klasifikasi AI', '90%', 'Keaslian konten', '25%', 'Diragukan, kemungkinan hoaks']);
+    $this->get("/laporan?laporan={$unscored->id}")
+        ->assertSee('Keyakinan klasifikasi AI')
+        ->assertDontSee('Keaslian konten');
+});
+
+it('shows views, likes and shares of the source post', function () {
+    $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'metrics', 'media_type' => 'video',
+        'views' => 237_700, 'likes' => 3_914, 'comments' => 258, 'shares' => 568]);
+    $post = Post::factory()->create(['raw_post_id' => $raw->id]);
+    $comment = Post::factory()->create(['likes' => 12]);
+
+    $this->get('/laporan?hari=0')
+        ->assertSeeInOrder(['tayangan', '237,7 rb', 'suka', '3,9 rb', 'dibagikan', '568']);
+    $this->get("/laporan?hari=0&laporan={$post->id}")
+        ->assertSeeInOrder(['237,7 rb tayangan', '3,9 rb suka', '258 komentar', '568 dibagikan']);
+    // No source post: views and shares are unknown, so they are hidden instead of shown as 0.
+    $this->view('laporan.detail', ['post' => $comment->load('rawPost')])
+        ->assertSee('12 suka')
+        ->assertDontSee('tayangan')
+        ->assertDontSee('dibagikan');
+});
+
 it('redirects to the original post', function () {
     $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => '1', 'url' => 'https://www.tiktok.com/@warga/video/1']);
     $post = Post::factory()->create(['raw_post_id' => $raw->id]);
@@ -134,7 +187,7 @@ it('rejects an invalid status', function () {
 });
 
 it('formats likes in Indonesian short form', function (int $likes, string $label) {
-    expect(Post::factory()->make(['likes' => $likes])->likesLabel())->toBe($label);
+    expect(Post::factory()->make(['likes' => $likes])->countLabel('likes'))->toBe($label);
 })->with([
     [428, '428'],
     [1200, '1,2 rb'],

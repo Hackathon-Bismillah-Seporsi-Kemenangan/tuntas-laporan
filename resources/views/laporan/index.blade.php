@@ -61,7 +61,7 @@
                             <input type="hidden" name="{{ $key }}" value="{{ $value }}">
                         @endforeach
                         <select name="urut" data-autosubmit aria-label="Urutkan" class="appearance-none bg-transparent text-right text-xs text-gray-600 focus:outline-none">
-                            <option value="ramai" @selected(($filters['urut'] ?? 'ramai') === 'ramai')>Video ramai dahulu ˅</option>
+                            <option value="ramai" @selected(($filters['urut'] ?? 'ramai') === 'ramai')>Paling ramai ˅</option>
                             <option value="mendesak" @selected(($filters['urut'] ?? null) === 'mendesak')>Paling mendesak ˅</option>
                             <option value="terbaru" @selected(($filters['urut'] ?? null) === 'terbaru')>Terbaru ˅</option>
                         </select>
@@ -100,7 +100,14 @@
                             <div class="mt-3 flex items-end justify-between text-xs">
                                 <div class="text-gray-600">
                                     <p class="text-gray-800">Sumber: {{ $platforms[$post->platform] ?? $post->platform }}</p>
-                                    <p class="mt-0.5">{{ $post->posted_at->diffForHumans() }} · ♡ {{ $post->likesLabel() }}</p>
+                                    <p class="mt-0.5 flex flex-wrap items-center gap-x-2.5">
+                                        <span>{{ $post->posted_at->diffForHumans() }}</span>
+                                        @foreach (['views' => ['eye', 'tayangan'], 'likes' => ['heart', 'suka'], 'shares' => ['share', 'dibagikan']] as $metric => [$icon, $label])
+                                            @if ($count = $post->countLabel($metric))
+                                                <span class="flex items-center gap-1" title="{{ $label }}"><x-icon :name="$icon" class="size-3" /> {{ $count }}</span>
+                                            @endif
+                                        @endforeach
+                                    </p>
                                 </div>
                                 <span class="flex items-center gap-1.5 font-medium" style="color: {{ $post->urgency->hex() }}">
                                     <span class="size-1.5 rounded-full" style="background: {{ $post->urgency->hex() }}"></span>

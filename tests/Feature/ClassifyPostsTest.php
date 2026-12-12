@@ -34,7 +34,7 @@ it('stores complaints with masked text and validated fields', function () {
     llmReturns([
         ['id' => test()->video->id, 'is_complaint' => true, 'title' => 'Jalan berlubang di depan SMP 2 Tanggul',
             'summary' => 'Warga @warga melaporkan jalan berlubang. Hubungi 081234567890.', 'category' => 'jalan_jembatan',
-            'urgency' => 4, 'kecamatan' => 'tanggul', 'desa' => null, 'opd' => 'Dinas PU Bina Marga dan Sumber Daya Air', 'confidence' => 0.9],
+            'urgency' => 4, 'kecamatan' => 'tanggul', 'desa' => null, 'opd' => 'Dinas PU Bina Marga dan Sumber Daya Air', 'confidence' => 0.9, 'authenticity' => 0.8],
         ['id' => test()->comment->id, 'is_complaint' => false, 'title' => '', 'category' => 'lainnya', 'urgency' => 1,
             'kecamatan' => null, 'desa' => null, 'opd' => null, 'confidence' => 0.5],
     ]);
@@ -49,7 +49,8 @@ it('stores complaints with masked text and validated fields', function () {
         ->and($post->text_masked)->toBe('Jalan depan SMP 2 Tanggul bolong parah, hubungi @[pengguna] [nomor HP]')
         ->and($post->summary)->toBe('Warga @[pengguna] melaporkan jalan berlubang. Hubungi [nomor HP].')
         ->and($post->author_hash)->toBe(hash('sha256', 'test-salt|warga'))
-        ->and($post->likes)->toBe(120);
+        ->and($post->likes)->toBe(120)
+        ->and($post->authenticity)->toBe(0.8);
     expect($post->review_status)->toBe(ReviewStatus::Approved)
         ->and($post->reviewed_by)->toBeNull()
         ->and($post->reviewed_at)->not->toBeNull()
@@ -199,7 +200,7 @@ it('removes a previous report when edited text is no longer a complaint', functi
 
 it('falls back on values outside the allowed lists', function () {
     llmReturns([['id' => test()->video->id, 'is_complaint' => true, 'title' => 'Jalan rusak', 'category' => 'bukan_kategori',
-        'urgency' => 9, 'kecamatan' => 'Darungan', 'desa' => 'Darungan', 'opd' => 'Dinas Karangan', 'confidence' => 7]]);
+        'urgency' => 9, 'kecamatan' => 'Darungan', 'desa' => 'Darungan', 'opd' => 'Dinas Karangan', 'confidence' => 7, 'authenticity' => -1]]);
 
     $this->artisan('pipeline:classify', ['--limit' => 1])->assertSuccessful();
 
@@ -211,6 +212,7 @@ it('falls back on values outside the allowed lists', function () {
         ->and($post->location_precision)->toBeNull()
         ->and($post->opd)->toBeNull()
         ->and($post->confidence)->toBeNull()
+        ->and($post->authenticity)->toBeNull()
         ->and($post->review_status)->toBe(ReviewStatus::Rejected);
 });
 

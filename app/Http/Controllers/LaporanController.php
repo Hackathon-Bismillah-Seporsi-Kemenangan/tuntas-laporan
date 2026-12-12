@@ -28,10 +28,10 @@ class LaporanController extends Controller
 
         $sort = $filters['urut'] ?? 'ramai';
         $posts = (clone $query)
-            ->with('rawPost:id,likes,comments')
+            ->with('rawPost:id,views,likes,comments,shares')
             ->withExists(['rawPost as trending_video' => fn (Builder $q) => $trend->constrainRawVideoQuery($q)])
-            ->when($sort === 'ramai', fn (Builder $q) => $q->orderByDesc('trending_video')->orderByDesc('urgency'))
-            ->when($sort === 'mendesak', fn (Builder $q) => $q->orderByDesc('urgency')->orderByDesc('trending_video'))
+            ->when($sort === 'ramai', fn (Builder $q) => $q->tap($trend->orderByAttention(...))->orderByDesc('urgency'))
+            ->when($sort === 'mendesak', fn (Builder $q) => $q->orderByDesc('urgency')->tap($trend->orderByAttention(...)))
             ->orderByDesc('posted_at')
             ->orderByDesc('id')
             ->paginate(20)
@@ -39,7 +39,7 @@ class LaporanController extends Controller
 
         $markers = Post::kecamatanMarkers($query);
 
-        $selected = isset($filters['laporan']) ? Post::approved()->with('rawPost:id,url,likes,comments')->find($filters['laporan']) : null;
+        $selected = isset($filters['laporan']) ? Post::approved()->with('rawPost:id,url,views,likes,comments,shares')->find($filters['laporan']) : null;
 
         return view('laporan.index', [
             'posts' => $posts,

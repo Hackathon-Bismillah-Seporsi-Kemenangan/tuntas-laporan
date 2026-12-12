@@ -38,6 +38,7 @@ class PostFactory extends Factory
             'likes' => fake()->numberBetween(0, 5000),
             'comments' => fake()->numberBetween(0, 300),
             'confidence' => fake()->randomFloat(2, 0.5, 0.99),
+            'authenticity' => fake()->randomFloat(2, 0.3, 0.99),
             'posted_at' => fake()->dateTimeBetween('-6 days'),
         ];
     }

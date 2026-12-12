@@ -41,6 +41,7 @@ class Post extends Model
             'posted_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'confidence' => 'float',
+            'authenticity' => 'float',
         ];
     }
 
@@ -82,14 +83,16 @@ class Post extends Model
     /**
      * Like count in Indonesian short form, e.g. 1,2 rb.
      */
-    public function likesLabel(): string
+    public function countLabel(string $metric): ?string
     {
-        $likes = $this->relationLoaded('rawPost') ? ($this->rawPost?->likes ?? $this->likes) : $this->likes;
+        // Views and shares exist only on the source post; likes and comments are also copied onto the report.
+        $count = $this->relationLoaded('rawPost') ? ($this->rawPost?->{$metric} ?? $this->getAttribute($metric)) : $this->getAttribute($metric);
 
         return match (true) {
-            $likes >= 1_000_000 => Number::format($likes / 1_000_000, maxPrecision: 1, locale: 'id').' jt',
-            $likes >= 1_000 => Number::format($likes / 1_000, maxPrecision: 1, locale: 'id').' rb',
-            default => (string) $likes,
+            $count === null => null,
+            $count >= 1_000_000 => Number::format($count / 1_000_000, maxPrecision: 1, locale: 'id').' jt',
+            $count >= 1_000 => Number::format($count / 1_000, maxPrecision: 1, locale: 'id').' rb',
+            default => (string) $count,
         };
     }
 

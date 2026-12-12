@@ -70,7 +70,6 @@ class CrawlThreads extends CrawlCommand
             'parent_post_id' => null,
             'author_handle' => $item['username'] ?? null,
             'url' => $item['post_url'] ?? null,
-            'shares' => $this->count($item['repost_count'] ?? null),
             'views' => $this->count($item['view_count'] ?? null),
             'media_type' => Str::lower($item['media_type'] ?? 'text'),
         ]);
@@ -95,7 +94,6 @@ class CrawlThreads extends CrawlCommand
                     'parent_post_id' => Str::match('~/post/([^/?]+)~', $item['source_post_url'] ?? '') ?: null,
                     'author_handle' => $item['author_username'] ?? null,
                     'url' => $item['reply_url'] ?? null,
-                    'shares' => null,
                     'views' => null,
                     'media_type' => 'comment',
                 ]));
@@ -123,6 +121,20 @@ class CrawlThreads extends CrawlCommand
             'posted_at' => $this->parseTime($item['created_at'] ?? null),
             'likes' => $this->count($item['like_count'] ?? null),
             'comments' => $this->count($item['reply_count'] ?? null),
+            'shares' => $this->shares($item),
         ];
+    }
+
+    /**
+     * Threads splits spreading into reposts, quotes and sends; all of them count as shares.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private function shares(array $item): ?int
+    {
+        $counts = array_filter(array_map(fn (string $key) => $this->count($item[$key] ?? null),
+            ['repost_count', 'quote_count', 'share_count']), fn (?int $count) => $count !== null);
+
+        return $counts === [] ? null : array_sum($counts);
     }
 }
