@@ -11,6 +11,9 @@ use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\RingkasanController;
 use Illuminate\Support\Facades\Route;
 
+// Root is public: citizens land on the complaint form, signed-in staff on the dashboard.
+Route::get('/', fn () => redirect()->route(auth()->check() ? 'ringkasan.index' : 'aduan.create'));
+
 Route::get('/aduan', [CitizenReportController::class, 'create'])->name('aduan.create');
 Route::post('/aduan', [CitizenReportController::class, 'store'])->middleware('throttle:8,1')->name('aduan.store');
 Route::get('/aduan/diterima', [CitizenReportController::class, 'receipt'])->name('aduan.receipt');
@@ -23,7 +26,6 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::redirect('/', '/ringkasan');
     Route::get('/ringkasan', [RingkasanController::class, 'index'])->name('ringkasan.index');
     Route::get('/peta', [PetaController::class, 'index'])->name('peta.index');
     Route::get('/isu', [IsuController::class, 'index'])->name('isu.index');

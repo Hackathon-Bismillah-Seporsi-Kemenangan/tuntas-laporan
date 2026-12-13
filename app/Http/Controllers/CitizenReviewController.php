@@ -37,14 +37,18 @@ class CitizenReviewController extends Controller
         ]);
 
         DB::transaction(function () use ($report, $data) {
+            // Lock the row so two officers cannot update the same report at once.
             $current = CitizenReport::lockForUpdate()->findOrFail($report->id);
+            // Optimistic check: the form must be based on the latest timeline entry.
             if ((int) $data['last_update'] !== (int) $current->updates()->max('id')) {
                 throw ValidationException::withMessages(['status' => 'Petugas lain telah memperbarui aduan ini. Periksa status terbaru.']);
             }
+            // Status only moves forward: diterima -> ditinjau -> ditangani -> selesai.
             if (array_search($data['status'], CitizenReport::STATUSES) < array_search($current->status, CitizenReport::STATUSES)) {
                 throw ValidationException::withMessages(['status' => 'Pilih tahap saat ini atau tahap berikutnya.']);
             }
             $current->fill(collect($data)->only(['category', 'opd', 'issue_id', 'status'])->all());
+            // Add a timeline entry only when something changed, so the history stays meaningful.
             if ($current->isDirty() || filled($data['message'] ?? null)) {
                 $current->save();
                 $current->updates()->create(['status' => $current->status, 'message' => filled($data['message'] ?? null) ? Privacy::mask($data['message']) : null]);
@@ -56,6 +60,7 @@ class CitizenReviewController extends Controller
 
     public function photo(CitizenReport $report): StreamedResponse
     {
+        // Photos are private: officers only, never cached by the browser or a proxy.
         abort_unless($report->photo_path && Storage::disk('local')->exists($report->photo_path), 404);
 
         return Storage::disk('local')->response($report->photo_path, 'foto-aduan.jpg', ['Cache-Control' => 'private, no-store']);

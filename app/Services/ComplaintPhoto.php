@@ -23,6 +23,7 @@ class ComplaintPhoto
         }
         $width = imagesx($image);
         $height = imagesy($image);
+        // Shrink to 1600px on the longest side (never enlarge) before storing.
         $scale = min(1, 1600 / max($width, $height));
         $preview = imagescale($image, max(1, (int) ($scale * $width)), max(1, (int) ($scale * $height)));
         ob_start();

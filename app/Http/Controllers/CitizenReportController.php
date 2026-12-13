@@ -19,7 +19,11 @@ class CitizenReportController extends Controller
 {
     public function create(): Response
     {
-        return response()->view('aduan.create', ['nonce' => (string) Str::uuid()])->header('Cache-Control', 'no-store, private');
+        // Private cache: the form carries a one-time submission id and the session receipt.
+        return response()->view(
+            'aduan.create',
+            ['nonce' => (string) Str::uuid()]
+        )->header('Cache-Control', 'no-store, private');
     }
 
     public function store(Request $request): RedirectResponse|JsonResponse
@@ -38,17 +42,20 @@ class CitizenReportController extends Controller
             'submission.*' => 'Muat ulang formulir lalu coba kembali.',
         ]);
         // A retry from this form and session always returns the same private receipt.
+        // HMAC (not a plain hash) so the code cannot be guessed without the app key.
         $digest = hash_hmac('sha256', $request->session()->token().'|'.$data['submission'], config('app.key'));
         $code = strtoupper(substr($digest, 0, 20));
         $photoPath = null;
         try {
             DB::transaction(function () use ($code, $data, $request, &$photoPath) {
+                // firstOrCreate makes retries idempotent: the same code never creates a second report.
                 $report = CitizenReport::firstOrCreate(['code_hash' => hash('sha256', $code)], [
                     'kecamatan' => $data['kecamatan'],
                     'landmark' => Privacy::mask($data['landmark']),
                     'description' => Privacy::mask($data['description']),
                     'status' => 'diterima',
                 ]);
+                // Photo and the first timeline entry only exist for a genuinely new report.
                 if ($report->wasRecentlyCreated) {
                     if ($request->hasFile('photo')) {
                         $photoPath = ComplaintPhoto::store($request->file('photo'));
@@ -58,6 +65,7 @@ class CitizenReportController extends Controller
                 }
             });
         } catch (Throwable $error) {
+            // The transaction rolled back, so remove the photo that was already written to disk.
             if ($photoPath) {
                 Storage::disk('local')->delete($photoPath);
             }
@@ -65,6 +73,7 @@ class CitizenReportController extends Controller
         }
         $request->session()->put('complaint_receipt', $code);
 
+        // The form is submitted via fetch(), so it expects a JSON receipt URL instead of a redirect.
         if ($request->expectsJson()) {
             return response()->json(['receipt' => route('aduan.receipt')]);
         }
@@ -74,6 +83,7 @@ class CitizenReportController extends Controller
 
     public function receipt(Request $request): Response|RedirectResponse
     {
+        // The code lives only in this session; without it there is nothing to show.
         $code = $request->session()->get('complaint_receipt');
         if (! $code) {
             return redirect()->route('aduan.create');
@@ -87,6 +97,7 @@ class CitizenReportController extends Controller
         $report = null;
         $searched = $request->isMethod('post');
         if ($searched && is_string($request->input('code'))) {
+            // Accept the code typed with or without dashes/spaces, then look it up by hash.
             $code = strtoupper(str_replace(['-', ' '], '', trim($request->input('code'))));
             if (preg_match('/^[A-F0-9]{20}$/D', $code)) {
                 $report = CitizenReport::with('updates')->where('code_hash', hash('sha256', $code))->first();

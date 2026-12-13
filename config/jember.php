@@ -5,6 +5,7 @@ return [
     // Salt for hashing author handles in posts.author_hash. Must be set and kept secret.
     'author_hash_salt' => env('AUTHOR_HASH_SALT'),
 
+    // Lali aku
     'opd' => [
         'Dinas PU Bina Marga dan Sumber Daya Air',
         'Dinas PU Cipta Karya',
