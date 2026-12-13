@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    config(['jember.author_hash_salt' => 'test-salt', 'services.llm.url' => 'http://llm.test/v1']);
+    config(['jember.author_hash_salt' => 'test-salt', 'services.llm.url' => 'http://llm.test/v1', 'services.llm.reasoning_effort' => 'none']);
     Http::preventStrayRequests();
 
     $this->video = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'v1', 'author_handle' => 'warga', 'media_type' => 'video',

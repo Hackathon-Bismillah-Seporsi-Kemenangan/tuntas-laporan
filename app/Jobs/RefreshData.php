@@ -145,15 +145,29 @@ class RefreshData implements ShouldQueue
 
         // shortcut: the PID check assumes the worker runs on this machine (true for composer run dev); a separate worker server needs a heartbeat instead.
         if ($active && isset($status['pid']) && ! posix_kill($status['pid'], 0)) {
-            return self::finish('failed', 'Proses terhenti', [...$status['errors'] ?? [], 'Worker antrean berhenti di tengah proses. Data yang sudah diambil tetap tersimpan.']);
+            $status = self::finish('failed', 'Proses terhenti', [...$status['errors'] ?? [], 'Worker antrean berhenti di tengah proses. Data yang sudah diambil tetap tersimpan.']);
+        } elseif ($active && now()->subHours(2)->gt($status['started_at'])) {
+            // Never picked up by a worker within 2 hours.
+            $status = self::finish('failed', 'Proses terhenti', ['Tidak ada worker antrean yang menjalankan proses ini.']);
         }
 
-        // Never picked up by a worker within 2 hours.
-        if ($active && now()->subHours(2)->gt($status['started_at'])) {
-            return self::finish('failed', 'Proses terhenti', ['Tidak ada worker antrean yang menjalankan proses ini.']);
-        }
+        return [...$status, 'runs_today' => self::runsToday(), 'daily_limit' => (int) config('jember.refresh_daily_limit')];
+    }
 
-        return $status;
+    public static function runsToday(): int
+    {
+        return (int) Cache::get(self::runsKey(), 0);
+    }
+
+    public static function countRun(): void
+    {
+        Cache::add(self::runsKey(), 0, now()->addDays(2));
+        Cache::increment(self::runsKey());
+    }
+
+    private static function runsKey(): string
+    {
+        return 'refresh-data:runs:'.now('Asia/Jakarta')->toDateString();
     }
 
     public static function isRunning(): bool

@@ -218,8 +218,12 @@ function initRefresh(form) {
             ? 'Belum ada worker antrean yang mengambil tugas ini. Jalankan: php artisan queue:work --timeout=3700'
             : 'Bisa 10–40 menit. Sembunyikan untuk tetap bekerja; proses jalan terus di latar.');
 
+        const limitReached = !active && status.runs_today >= status.daily_limit;
+
         buttonLabels.forEach((label) => {
-            label.textContent = active ? `Memperbarui… (${status.step}/${status.total})` : 'Perbarui';
+            label.textContent = active ? `Memperbarui… (${status.step}/${status.total})` : limitReached ? 'Batas harian tercapai' : 'Perbarui';
+            label.closest('button').disabled = limitReached;
+            label.closest('button').title = active ? '' : `Perbarui hari ini: ${status.runs_today} dari ${status.daily_limit}`;
         });
     };
 
@@ -258,7 +262,15 @@ function initRefresh(form) {
             return;
         }
 
-        if (!confirm('Ambil data baru dari semua medsos? Proses memakai kredit Apify (sekitar $1) dan bisa 10–40 menit.')) {
+        if (status.runs_today >= status.daily_limit) {
+            alert(`Batas Perbarui hari ini sudah tercapai (${status.daily_limit} kali). Coba lagi besok.`);
+
+            return;
+        }
+
+        const left = status.daily_limit - status.runs_today;
+
+        if (!confirm(`Ambil data baru dari semua medsos? Proses memakai kredit Apify (sekitar $1) dan bisa 10–40 menit. Sisa Perbarui hari ini: ${left} dari ${status.daily_limit}.`)) {
             return;
         }
 

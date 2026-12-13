@@ -41,6 +41,24 @@ function startRun(): string
     return $runId;
 }
 
+it('allows only the daily number of runs and resets the next day in Jember time', function () {
+    Queue::fake();
+    config(['jember.refresh_daily_limit' => 3]);
+    $this->travelTo(now('Asia/Jakarta')->setTime(23, 0));
+
+    foreach (range(1, 3) as $run) {
+        $this->postJson('/perbarui')->assertOk()->assertJson(['state' => 'running', 'runs_today' => $run, 'daily_limit' => 3]);
+        RefreshData::status(['state' => 'done']);
+    }
+    // The fourth click starts nothing and only reports the status.
+    $this->postJson('/perbarui')->assertOk()->assertJson(['state' => 'done', 'runs_today' => 3]);
+    Queue::assertPushed(RefreshData::class, 3);
+
+    $this->travel(2)->hours();
+    $this->postJson('/perbarui')->assertJson(['state' => 'running', 'runs_today' => 1]);
+    Queue::assertPushed(RefreshData::class, 4);
+});
+
 it('runs every crawler and the classifier, and keeps going when one platform fails', function () {
     Artisan::shouldReceive('call')->once()->with('crawl:tiktok', ['--limit' => 10, '--comments' => 10, '--days' => 7])->andReturn(0);
     Artisan::shouldReceive('call')->once()->with('crawl:instagram', Mockery::any())->andThrow(new RuntimeException('Apify down'));
