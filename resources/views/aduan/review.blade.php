@@ -5,6 +5,18 @@
             <div><h1 class="text-3xl font-semibold">Aduan Web</h1><p class="mt-2 text-sm text-gray-600">Tinjau laporan langsung dari warga dan beri kabar perkembangannya.</p></div>
             <a href="{{ route('aduan.create') }}" class="aduan-secondary">Formulir warga <x-icon name="arrow-up-right" /></a>
         </header>
+        <nav aria-label="Status aduan web" class="mb-5 flex flex-wrap gap-2 text-sm">
+            <a href="{{ route('aduan.review') }}" @if ($activeStatus === null) aria-current="page" @endif
+                @class(['rounded-lg border px-3.5 py-2', 'border-brand-300 bg-brand-50 font-medium text-brand-700' => $activeStatus === null, 'border-gray-200 text-gray-600 hover:border-gray-300' => $activeStatus !== null])>
+                Semua ({{ $statusCounts->sum() }})
+            </a>
+            @foreach (\App\Models\CitizenReport::STATUSES as $status)
+                <a href="{{ route('aduan.review', ['status' => $status]) }}" @if ($activeStatus === $status) aria-current="page" @endif
+                    @class(['rounded-lg border px-3.5 py-2', 'border-brand-300 bg-brand-50 font-medium text-brand-700' => $activeStatus === $status, 'border-gray-200 text-gray-600 hover:border-gray-300' => $activeStatus !== $status])>
+                    {{ ucfirst($status) }} ({{ $statusCounts[$status] ?? 0 }})
+                </a>
+            @endforeach
+        </nav>
         @if (session('notice'))<p role="status" class="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{{ session('notice') }}</p>@endif
         @if ($errors->any())<p role="alert" class="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{{ $errors->first() }}</p>@endif
         <div class="space-y-4">

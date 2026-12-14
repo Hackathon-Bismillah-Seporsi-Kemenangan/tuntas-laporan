@@ -48,8 +48,19 @@ it('accepts a citizen report once and tracks staff updates with its private code
     Mail::assertSent(CitizenReportCompleted::class, fn ($mail) => $mail->hasTo('warga@example.com'));
     Mail::assertSentCount(2);
     auth()->logout();
-    $this->post('/aduan/lacak', ['code' => strtolower($code)])->assertOk()->assertSee('Ditangani')->assertSee($update['message'])->assertDontSee($report->description);
+    $this->post('/aduan/lacak', ['code' => strtolower($code)])->assertOk()->assertSee('Ditangani')->assertSee($update['message'])->assertSee($report->landmark)->assertDontSee($report->description);
     $this->post('/aduan/lacak', ['code' => 'tidak-valid'])->assertSee('Kode belum ditemukan')->assertDontSee($update['message']);
+});
+
+it('filters citizen reports by status on the staff review page', function () {
+    $diterima = CitizenReport::create(['code_hash' => hash('sha256', 'CODE1'), 'kecamatan' => 'Ambulu', 'landmark' => 'Pasar Ambulu', 'description' => 'Jalan berlubang di depan pasar.', 'status' => 'diterima']);
+    $diterima->updates()->create(['status' => 'diterima']);
+    $selesai = CitizenReport::create(['code_hash' => hash('sha256', 'CODE2'), 'kecamatan' => 'Semboro', 'landmark' => 'Balai Desa Semboro', 'description' => 'Lampu jalan padam.', 'status' => 'selesai']);
+    $selesai->updates()->create(['status' => 'selesai']);
+
+    $this->actingAs(User::factory()->create());
+    $this->get('/tinjauan/aduan?status=diterima')->assertOk()->assertSee('Pasar Ambulu')->assertDontSee('Balai Desa Semboro');
+    $this->get('/tinjauan/aduan?status=selesai')->assertOk()->assertSee('Balai Desa Semboro')->assertDontSee('Pasar Ambulu');
 });
 
 it('re-encodes the optional photo for staff access', function () {

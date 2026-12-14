@@ -12,7 +12,7 @@
 
             <nav class="mt-4 space-y-1 text-sm">
                 @foreach ($navItems as [$route, $icon, $label])
-                    @php($active = request()->routeIs($route))
+                    @php($active = request()->routeIs($route) || ($route === 'review.index' && request()->routeIs('aduan.review')))
                     <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif
                         @class(['flex items-center gap-3 rounded-lg px-3 py-2.5', 'bg-brand-50 font-medium text-brand-700' => $active, 'text-gray-700 hover:bg-gray-50' => ! $active])>
                         <x-icon :name="$icon" class="size-5" /> {{ $label }}
@@ -67,7 +67,7 @@
                 </div>
                 <nav aria-label="Navigasi utama" class="mt-3 flex flex-wrap gap-1 text-sm sm:flex-nowrap sm:overflow-x-auto">
                     @foreach ($navItems as [$route, $icon, $label])
-                        @php($active = request()->routeIs($route))
+                        @php($active = request()->routeIs($route) || ($route === 'review.index' && request()->routeIs('aduan.review')))
                         <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif
                             @class(['flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2', 'bg-brand-50 font-medium text-brand-700' => $active, 'text-gray-700 hover:bg-gray-50' => ! $active])>
                             <x-icon :name="$icon" class="size-4" /> {{ $label }}

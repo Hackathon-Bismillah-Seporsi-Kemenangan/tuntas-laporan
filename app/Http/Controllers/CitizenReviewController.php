@@ -20,11 +20,23 @@ use Throwable;
 
 class CitizenReviewController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $filters = $request->validate(['status' => ['nullable', Rule::in(CitizenReport::STATUSES)]]);
+        $activeStatus = $filters['status'] ?? null;
+
         return view('aduan.review', [
-            'reports' => CitizenReport::with('updates')->latest('id')->paginate(10),
+            'reports' => CitizenReport::with('updates')
+                ->when($activeStatus, fn ($query, string $status) => $query->where('status', $status))
+                ->latest('id')
+                ->paginate(10)
+                ->withQueryString(),
             'issues' => Issue::orderByDesc('id')->get(['id', 'title']),
+            'activeStatus' => $activeStatus,
+            'statusCounts' => CitizenReport::query()
+                ->select('status', DB::raw('count(*) as total'))
+                ->groupBy('status')
+                ->pluck('total', 'status'),
         ]);
     }
 

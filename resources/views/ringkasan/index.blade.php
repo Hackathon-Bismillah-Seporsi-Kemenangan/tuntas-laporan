@@ -42,7 +42,7 @@
                     <p class="mt-3 text-4xl font-semibold">{{ $active }}</p>
                     <p class="mt-3 text-xs text-gray-500">{{ $urgentIssues->count() }} isu memerlukan perhatian segera</p>
                 </a>
-                <a href="{{ route('laporan.index', ['hari' => $days]) }}" class="rounded-xl bg-red-50 p-5 hover:bg-red-100/70">
+                <a href="{{ route('laporan.index', ['hari' => $days, 'urut' => 'mendesak']) }}" class="rounded-xl bg-red-50 p-5 hover:bg-red-100/70">
                     <p class="text-sm text-gray-600">Laporan mendesak</p>
                     <p class="mt-3 text-4xl font-semibold">{{ $urgent }}</p>
                     <p class="mt-3 text-xs text-gray-500">Urgensi 4–5 · perlu ditinjau</p>
