@@ -53,7 +53,7 @@
             </details>
         </aside>
 
-        <main class="min-w-0 flex-1">
+        <main class="flex min-w-0 flex-1 flex-col">
             <header class="border-b border-gray-200 px-5 py-3 lg:hidden">
                 <div class="flex items-center justify-between gap-3">
                     <a href="{{ route('ringkasan.index') }}" class="flex items-center gap-2 text-sm font-semibold">

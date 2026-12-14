@@ -63,6 +63,23 @@ it('filters citizen reports by status on the staff review page', function () {
     $this->get('/tinjauan/aduan?status=selesai')->assertOk()->assertSee('Balai Desa Semboro')->assertDontSee('Pasar Ambulu');
 });
 
+it('does not add a duplicate timeline entry when only category or opd changes without a message', function () {
+    $report = CitizenReport::create(['code_hash' => hash('sha256', 'CODE3'), 'kecamatan' => 'Ambulu', 'landmark' => 'Pasar Ambulu', 'description' => 'Jalan berlubang di depan pasar.', 'status' => 'diterima']);
+    $initial = $report->updates()->create(['status' => 'diterima']);
+
+    $this->actingAs(User::factory()->create())
+        ->patch(route('aduan.update', $report), [
+            'last_update' => $initial->id,
+            'status' => 'diterima',
+            'category' => 'jalan_jembatan',
+            'opd' => 'Dinas PU Bina Marga dan Sumber Daya Air',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($report->fresh()->category)->toBe('jalan_jembatan')
+        ->and($report->updates()->count())->toBe(1);
+});
+
 it('re-encodes the optional photo for staff access', function () {
     Storage::fake('local');
     $this->post('/aduan', [...$this->sample, 'photo' => UploadedFile::fake()->image('lokasi.png', 32, 32)])->assertSessionHasNoErrors();

@@ -41,7 +41,7 @@
                         </ol>
                         <form method="POST" action="{{ route('aduan.update', $report) }}" class="grid gap-4 sm:grid-cols-2">
                             @csrf @method('PATCH')
-                            <input type="hidden" name="last_update" value="{{ $report->updates->last()->id }}">
+                            <input type="hidden" name="last_update" value="{{ $report->updates->last()?->id ?? 0 }}">
                             <label class="text-sm font-medium">Status aduan
                                 <select name="status" class="aduan-field">
                                     @foreach (array_slice(\App\Models\CitizenReport::STATUSES, array_search($report->status, \App\Models\CitizenReport::STATUSES)) as $status)
@@ -72,7 +72,10 @@
                     </details>
                 </article>
             @empty
-                <div class="rounded-xl border border-dashed border-gray-300 p-8 text-center"><h2 class="font-semibold">Belum ada aduan web</h2><p class="mt-2 text-sm text-gray-600">Aduan yang dikirim warga akan muncul di sini.</p></div>
+                <div class="rounded-xl border border-dashed border-gray-300 p-8 text-center">
+                    <h2 class="font-semibold">{{ $activeStatus ? 'Tidak ada aduan berstatus '.ucfirst($activeStatus) : 'Belum ada aduan web' }}</h2>
+                    <p class="mt-2 text-sm text-gray-600">{{ $activeStatus ? 'Pilih status lain untuk melihat aduan lainnya.' : 'Aduan yang dikirim warga akan muncul di sini.' }}</p>
+                </div>
             @endforelse
         </div>
         <div class="mt-5">{{ $reports->links() }}</div>

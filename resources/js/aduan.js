@@ -11,6 +11,7 @@ if (form) {
     const error = document.getElementById('submission-error');
     const dialog = document.getElementById('send-confirm');
     const submit = form.querySelector('[type=submit]');
+    const submitHtml = submit.innerHTML;
     let previewUrl;
     let sending = false;
 
@@ -143,7 +144,7 @@ if (form) {
         // Re-enable the button so the citizen can retry (the server is idempotent per submission id).
         sending = false;
         submit.disabled = false;
-        submit.textContent = 'Kirim aduan';
+        submit.innerHTML = submitHtml;
     };
 }
 
