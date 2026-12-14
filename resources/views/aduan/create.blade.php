@@ -25,6 +25,10 @@
         <label class="block text-sm font-medium">Apa yang terjadi?
             <textarea name="description" required minlength="10" maxlength="2000" rows="4" placeholder="Ceritakan kondisi dan dampaknya bagi warga sekitar." class="aduan-field">{{ old('description') }}</textarea>
         </label>
+        <label class="block text-sm font-medium">Email <span class="font-normal text-gray-500">(opsional)</span>
+            <input name="email" type="email" maxlength="255" autocomplete="email" value="{{ old('email') }}" placeholder="nama@contoh.com" class="aduan-field">
+            <span class="mt-1 block text-xs text-gray-600">Kami kabari lewat email saat aduan selesai ditangani.</span>
+        </label>
         <fieldset class="rounded-xl border border-dashed border-gray-300 bg-stone-50 p-4">
             <legend class="px-1 text-sm font-medium">Foto lokasi <span class="font-normal text-gray-500">(opsional)</span></legend>
             <p id="photo-hint" class="mb-3 text-xs text-gray-600">Satu foto JPG atau PNG, maksimal 6 MB.</p>
@@ -48,5 +52,10 @@
         <h2 id="confirm-title" class="text-xl font-semibold">Kirim aduan ini?</h2>
         <p class="mt-2 text-sm leading-6 text-gray-600">Petugas akan meninjau lokasi dan cerita Anda. Simpan kode yang muncul setelah pengiriman.</p>
         <div class="mt-5 grid grid-cols-2 gap-2"><button type="button" class="aduan-secondary" data-edit>Kembali</button><button type="button" class="aduan-primary" data-send>Ya, kirim</button></div>
+    </dialog>
+    <dialog id="camera-capture" aria-labelledby="camera-title" class="m-auto w-[calc(100%-2.5rem)] max-w-sm rounded-2xl p-5 shadow-xl backdrop:bg-gray-900/45">
+        <h2 id="camera-title" class="text-xl font-semibold">Ambil foto</h2>
+        <video autoplay playsinline muted class="mt-3 aspect-[4/3] w-full rounded-xl bg-stone-900 object-cover"></video>
+        <div class="mt-5 grid grid-cols-2 gap-2"><button type="button" class="aduan-secondary" data-camera-cancel>Batal</button><button type="button" class="aduan-primary" data-camera-shoot>Jepret</button></div>
     </dialog>
 </x-layouts.citizen>

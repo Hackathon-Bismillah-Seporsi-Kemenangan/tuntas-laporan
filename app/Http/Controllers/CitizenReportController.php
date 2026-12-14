@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\CitizenReportReceived;
 use App\Models\CitizenReport;
 use App\Services\ComplaintPhoto;
 use App\Services\Privacy;
@@ -10,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -33,11 +35,13 @@ class CitizenReportController extends Controller
             'kecamatan' => ['required', Rule::in(array_keys(config('jember.kecamatan')))],
             'landmark' => ['required', 'string', 'max:200'],
             'description' => ['required', 'string', 'min:10', 'max:2000'],
+            'email' => ['nullable', 'email', 'max:255'],
             'photo' => ['nullable', 'bail', 'file', 'max:6144', 'mimes:jpeg,png', 'dimensions:max_width=5500,max_height=5500'],
         ], [
             'kecamatan.*' => 'Pilih kecamatan di Kabupaten Jember.',
             'landmark.*' => 'Tulis patokan lokasi, maksimal 200 karakter.',
             'description.*' => 'Jelaskan kejadian dalam 10–2.000 karakter.',
+            'email.*' => 'Tulis alamat email yang valid, atau kosongkan.',
             'photo.*' => 'Pilih JPG atau PNG hingga 6 MB dan maksimal 5.500 piksel per sisi.',
             'submission.*' => 'Muat ulang formulir lalu coba kembali.',
         ]);
@@ -46,13 +50,15 @@ class CitizenReportController extends Controller
         $digest = hash_hmac('sha256', $request->session()->token().'|'.$data['submission'], config('app.key'));
         $code = strtoupper(substr($digest, 0, 20));
         $photoPath = null;
+        $report = null;
         try {
-            DB::transaction(function () use ($code, $data, $request, &$photoPath) {
+            DB::transaction(function () use ($code, $data, $request, &$photoPath, &$report) {
                 // firstOrCreate makes retries idempotent: the same code never creates a second report.
                 $report = CitizenReport::firstOrCreate(['code_hash' => hash('sha256', $code)], [
                     'kecamatan' => $data['kecamatan'],
                     'landmark' => Privacy::mask($data['landmark']),
                     'description' => Privacy::mask($data['description']),
+                    'email' => $data['email'] ?? null,
                     'status' => 'diterima',
                 ]);
                 // Photo and the first timeline entry only exist for a genuinely new report.
@@ -72,6 +78,15 @@ class CitizenReportController extends Controller
             throw $error;
         }
         $request->session()->put('complaint_receipt', $code);
+
+        // Email the tracking code once, only when this request really created the report.
+        if ($report?->wasRecentlyCreated && filled($report->email)) {
+            try {
+                Mail::to($report->email)->send(new CitizenReportReceived($report, implode('-', str_split($code, 4))));
+            } catch (Throwable $error) {
+                report($error);
+            }
+        }
 
         // The form is submitted via fetch(), so it expects a JSON receipt URL instead of a redirect.
         if ($request->expectsJson()) {

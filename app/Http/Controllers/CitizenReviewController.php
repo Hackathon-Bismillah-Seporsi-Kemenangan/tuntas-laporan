@@ -3,17 +3,20 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Category;
+use App\Mail\CitizenReportCompleted;
 use App\Models\CitizenReport;
 use App\Models\Issue;
 use App\Services\Privacy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class CitizenReviewController extends Controller
 {
@@ -36,7 +39,9 @@ class CitizenReviewController extends Controller
             'issue_id' => ['nullable', 'integer', 'exists:issues,id'],
         ]);
 
-        DB::transaction(function () use ($report, $data) {
+        $completed = null;
+
+        DB::transaction(function () use ($report, $data, &$completed) {
             // Lock the row so two officers cannot update the same report at once.
             $current = CitizenReport::lockForUpdate()->findOrFail($report->id);
             // Optimistic check: the form must be based on the latest timeline entry.
@@ -47,13 +52,27 @@ class CitizenReviewController extends Controller
             if (array_search($data['status'], CitizenReport::STATUSES) < array_search($current->status, CitizenReport::STATUSES)) {
                 throw ValidationException::withMessages(['status' => 'Pilih tahap saat ini atau tahap berikutnya.']);
             }
+            $previous = $current->status;
             $current->fill(collect($data)->only(['category', 'opd', 'issue_id', 'status'])->all());
             // Add a timeline entry only when something changed, so the history stays meaningful.
             if ($current->isDirty() || filled($data['message'] ?? null)) {
                 $current->save();
                 $current->updates()->create(['status' => $current->status, 'message' => filled($data['message'] ?? null) ? Privacy::mask($data['message']) : null]);
+                // Remember the first transition to "selesai" so the citizen is notified once.
+                if ($previous !== 'selesai' && $current->status === 'selesai') {
+                    $completed = $current;
+                }
             }
         });
+
+        // Send after commit: a mail failure must never undo the officer's update.
+        if ($completed && filled($completed->email)) {
+            try {
+                Mail::to($completed->email)->send(new CitizenReportCompleted($completed));
+            } catch (Throwable $error) {
+                report($error);
+            }
+        }
 
         return back()->with('notice', 'Pembaruan aduan tersimpan.');
     }
@@ -63,6 +82,6 @@ class CitizenReviewController extends Controller
         // Photos are private: officers only, never cached by the browser or a proxy.
         abort_unless($report->photo_path && Storage::disk('local')->exists($report->photo_path), 404);
 
-        return Storage::disk('local')->response($report->photo_path, 'foto-aduan.jpg', ['Cache-Control' => 'private, no-store']);
+        return Storage::disk('local')->response($report->photo_path, basename($report->photo_path), ['Cache-Control' => 'private, no-store']);
     }
 }

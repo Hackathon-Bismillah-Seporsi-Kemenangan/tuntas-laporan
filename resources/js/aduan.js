@@ -34,14 +34,62 @@ if (form) {
         if (photo.files.length) {
             previewUrl = URL.createObjectURL(photo.files[0]);
             image.src = previewUrl;
+            // Let the map read the photo's GPS metadata (if any) and place the marker.
+            form.dispatchEvent(new CustomEvent('photo-selected', { detail: { file: photo.files[0] } }));
         }
     }
 
     photo.hidden = true;
     document.getElementById('photo-controls').hidden = false;
     form.querySelector('[data-gallery]').onclick = () => photo.click();
-    form.querySelector('[data-camera]').onclick = () => camera.click();
-    // Camera and gallery inputs feed the single hidden file input that is actually submitted.
+
+    // "Ambil foto" opens the live camera; the capture input is only the mobile fallback.
+    const cameraDialog = document.getElementById('camera-capture');
+    const cameraVideo = cameraDialog?.querySelector('video');
+    let cameraStream;
+
+    function stopCamera() {
+        cameraStream?.getTracks().forEach(track => track.stop());
+        cameraStream = undefined;
+        if (cameraVideo) cameraVideo.srcObject = null;
+    }
+
+    async function openCamera() {
+        if (!cameraDialog || !navigator.mediaDevices?.getUserMedia) {
+            camera.click();
+            return;
+        }
+        try {
+            cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+            cameraVideo.srcObject = cameraStream;
+            cameraDialog.showModal();
+        } catch {
+            // No camera or permission denied: fall back to the native picker.
+            camera.click();
+        }
+    }
+
+    form.querySelector('[data-camera]').onclick = openCamera;
+    if (cameraDialog) {
+        cameraDialog.addEventListener('close', stopCamera);
+        cameraDialog.querySelector('[data-camera-cancel]').onclick = () => cameraDialog.close();
+        cameraDialog.querySelector('[data-camera-shoot]').onclick = () => {
+            if (!cameraVideo.videoWidth) return;
+            const canvas = document.createElement('canvas');
+            canvas.width = cameraVideo.videoWidth;
+            canvas.height = cameraVideo.videoHeight;
+            canvas.getContext('2d').drawImage(cameraVideo, 0, 0);
+            canvas.toBlob((blob) => {
+                if (!blob) return;
+                const transfer = new DataTransfer();
+                transfer.items.add(new File([blob], 'kamera.jpg', { type: 'image/jpeg' }));
+                photo.files = transfer.files;
+                cameraDialog.close();
+                updatePreview();
+            }, 'image/jpeg', 0.9);
+        };
+    }
+
     camera.onchange = () => {
         if (camera.files.length) photo.files = camera.files;
         camera.value = '';
@@ -84,6 +132,8 @@ if (form) {
                 feedback('Terlalu banyak percobaan. Tunggu sebentar lalu kirim kembali.');
             } else if (response.status === 419) {
                 feedback('Sesi berakhir. Salin cerita Anda, lalu muat ulang halaman untuk mengirim.');
+            } else if (response.status >= 500) {
+                feedback('Server belum bisa memproses aduan. Coba beberapa saat lagi.');
             } else {
                 feedback('Pengiriman belum terkonfirmasi. Coba kirim kembali.');
             }

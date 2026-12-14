@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { gps } from 'exifr';
 import { districtAtPoint } from './district-at-point.js';
 
 export async function initComplaintMap(form) {
@@ -9,7 +10,16 @@ export async function initComplaintMap(form) {
     const district = form.elements.kecamatan;
     const address = form.elements.landmark;
     section.hidden = false;
-    const map = L.map(section.querySelector('[data-map]'), { scrollWheelZoom: false }).setView([-8.22, 113.64], 9);
+    // Start locked: the map cannot be panned or zoomed until "Gunakan lokasi saya" is pressed.
+    const map = L.map(section.querySelector('[data-map]'), {
+        scrollWheelZoom: false,
+        dragging: false,
+        touchZoom: false,
+        doubleClickZoom: false,
+        boxZoom: false,
+        keyboard: false,
+        zoomControl: false,
+    }).setView([-8.22, 113.64], 9);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 18,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -34,7 +44,7 @@ export async function initComplaintMap(form) {
         lastAutoAddress = '';
     }
 
-    function selectPoint(point, accuracy) {
+    function selectPoint(point, accuracy, note = '') {
         const name = districtAtPoint(boundaries.features, point.lat, point.lng);
         clearPoint();
         if (!name || !Array.from(district.options).some(option => option.value === name)) {
@@ -53,7 +63,19 @@ export async function initComplaintMap(form) {
             address.value = lastAutoAddress;
         }
         const precision = accuracy ? ' Perkiraan akurasi ' + Math.ceil(accuracy) + ' m.' : '';
-        status.textContent = 'Kecamatan ' + name + ' terpilih.' + precision + ' Periksa alamat dan tambahkan nama jalan atau patokan terdekat.';
+        status.textContent = 'Kecamatan ' + name + ' terpilih.' + precision + note + ' Periksa alamat dan tambahkan nama jalan atau patokan terdekat.';
+    }
+
+    let mapUnlocked = false;
+    function unlockMap() {
+        if (mapUnlocked) return;
+        mapUnlocked = true;
+        map.dragging.enable();
+        map.touchZoom.enable();
+        map.doubleClickZoom.enable();
+        map.boxZoom.enable();
+        map.keyboard.enable();
+        L.control.zoom({ position: 'topleft' }).addTo(map);
     }
 
     locate.disabled = true;
@@ -82,19 +104,19 @@ export async function initComplaintMap(form) {
         status.textContent = 'Periksa patokan lokasi untuk kecamatan yang dipilih.';
     });
     map.on('click', ({ latlng }) => {
+        // Tapping the map also moves it, so it stays inert until the map is unlocked.
+        if (!mapUnlocked) return;
         stopLocating();
         selectPoint(latlng);
     });
     locate.disabled = false;
-    function requestLocation(automatic) {
+    function requestLocation() {
         stopLocating();
         if (!window.isSecureContext || !navigator.geolocation) {
             status.textContent = 'Lokasi perangkat memerlukan HTTPS atau localhost dan browser yang mendukung GPS. Ketuk peta atau isi alamat.';
             return;
         }
         const current = selection;
-        // Keep a user-gesture retry available when browsers suppress an automatic prompt.
-        locate.disabled = !automatic;
         status.textContent = 'Izinkan akses lokasi jika diminta. Jika permintaan izin belum muncul, ketuk Gunakan lokasi saya.';
         const timedOut = 'Lokasi belum terbaca. Periksa izin lokasi di browser dan pengaturan perangkat, lalu coba lagi atau ketuk peta.';
         function fail(message) {
@@ -120,7 +142,26 @@ export async function initComplaintMap(form) {
             fail(timedOut);
         }
     }
-    locate.onclick = () => requestLocation(false);
+    locate.onclick = () => {
+        unlockMap();
+        requestLocation();
+    };
     window.addEventListener('pagehide', stopLocating);
-    if (!district.value && !address.value.trim()) requestLocation(true);
+
+    // A phone photo can carry GPS metadata: use it as the incident point.
+    // It is read in the browser only; the server still strips EXIF before storing the photo.
+    const photo = form.elements.photo;
+    async function locateFromPhoto(file) {
+        try {
+            const point = await gps(file);
+            if (!point || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) return;
+            stopLocating();
+            selectPoint(L.latLng(point.latitude, point.longitude), undefined, ' Lokasi diambil dari foto yang Anda pilih.');
+        } catch {
+            // No EXIF (e.g. PNG) or unreadable metadata: keep the current selection.
+        }
+    }
+    form.addEventListener('photo-selected', ({ detail }) => locateFromPhoto(detail.file));
+    // The photo may have been picked before the map finished loading.
+    if (photo?.files?.length) locateFromPhoto(photo.files[0]);
 }
