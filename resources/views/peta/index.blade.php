@@ -43,7 +43,7 @@
                         <li class="flex items-center gap-2"><span class="size-2 rounded-full" style="background: {{ $urgency->hex() }}"></span> {{ $urgency->value }} {{ $urgency->label() }}</li>
                     @endforeach
                 </ul>
-                <p class="mt-2 max-w-36 text-[11px] text-gray-500">Titik = jumlah laporan per kecamatan, warna = urgensi tertinggi.</p>
+                <p class="mt-2 max-w-36 text-[11px] text-gray-500">Angka = jumlah laporan per tingkat urgensi di tiap kecamatan.</p>
             </div>
 
             <x-density-legend />

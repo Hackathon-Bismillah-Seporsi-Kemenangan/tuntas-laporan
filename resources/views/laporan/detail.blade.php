@@ -2,7 +2,7 @@
     use App\Enums\PostStatus;
 @endphp
 
-<aside class="fixed inset-y-0 right-0 z-[1000] flex w-full max-w-[480px] flex-col overflow-y-auto border-l border-gray-200 bg-white px-7 py-6 shadow-2xl" aria-label="Detail laporan">
+<aside class="fixed inset-y-0 right-0 z-[1000] flex w-full max-w-[480px] flex-col overflow-y-auto overscroll-contain border-l border-gray-200 bg-white px-7 py-6 shadow-2xl" aria-label="Detail laporan">
     <div class="flex items-center justify-between">
         <h2 class="text-lg font-semibold">Detail laporan</h2>
         <a href="{{ request()->fullUrlWithoutQuery('laporan') }}" class="rounded p-1 text-gray-500 hover:text-gray-900" aria-label="Tutup detail"><x-icon name="x" class="size-5" /></a>

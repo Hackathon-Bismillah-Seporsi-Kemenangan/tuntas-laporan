@@ -13,6 +13,9 @@ document.querySelectorAll('[data-toggle-password]').forEach((button) => {
     });
 });
 
+// Opening a report reloads the page; bring the chosen card back into view in the list.
+document.querySelector('[data-report-kecamatan][aria-current]')?.scrollIntoView({ block: 'center' });
+
 const refreshForm = document.getElementById('refresh-form');
 
 if (refreshForm) {
@@ -92,14 +95,15 @@ function initMap(element) {
         }
 
         markers.forEach((marker) => {
+            // One badge per urgency level, side by side, so lower levels are not hidden behind the most urgent one.
             const shape = L.marker(marker.latlng, {
                 icon: L.divIcon({
                     className: '',
-                    html: `<span class="map-marker" style="background:${marker.color}">${marker.total}</span>`,
-                    iconSize: [32, 32],
+                    html: `<span class="map-marker-group">${marker.urgencies.map((level) => `<span class="map-marker" style="background:${level.color}">${level.total}</span>`).join('')}</span>`,
+                    iconSize: [marker.urgencies.length * 26 + 6, 32],
                 }),
             });
-            shape.bindTooltip(`${marker.kecamatan}: ${marker.total} laporan`);
+            shape.bindTooltip(`${marker.kecamatan}: ${marker.total} laporan<br>${marker.urgencies.map((level) => `${level.label}: ${level.total}`).join('<br>')}`);
 
             if (element.dataset.detailUrl) {
                 shape.bindPopup(() => reportPopup(marker, element.dataset.detailUrl), { className: 'report-popup', maxWidth: 280, offset: [0, -8] });
@@ -137,10 +141,6 @@ function initMap(element) {
     if (selected?.latlng) {
         // Keep the selected report visible left of the detail panel (480px wide).
         map.setView(selected.latlng, 11, { animate: false }).panBy([240, 0], { animate: false });
-        L.popup({ closeButton: false, autoClose: false, closeOnClick: false, autoPan: false, className: 'report-popup', maxWidth: 260, offset: [0, -12] })
-            .setLatLng(selected.latlng)
-            .setContent(document.getElementById('selected-popup').innerHTML)
-            .openOn(map);
     }
 }
 

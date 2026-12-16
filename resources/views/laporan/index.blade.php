@@ -74,7 +74,7 @@
                 <div class="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-4">
                     @forelse ($posts as $post)
                         @php($isSelected = $selected?->is($post))
-                        <a href="{{ request()->fullUrlWithQuery(['laporan' => $post->id]) }}" data-report-kecamatan="{{ $post->kecamatan }}"
+                        <a href="{{ request()->fullUrlWithQuery(['laporan' => $post->id]) }}" data-report-kecamatan="{{ $post->kecamatan }}" @if ($isSelected) aria-current="true" @endif
                             style="border-left-color: {{ $post->urgency->hex() }}"
                             @class(['block rounded-lg border border-l-4 p-4 transition hover:shadow-sm', 'border-brand-200 bg-brand-50' => $isSelected, 'border-gray-200 bg-white' => ! $isSelected])>
                             <div class="flex items-center justify-between gap-2 text-xs">
@@ -154,7 +154,7 @@
                             <li class="flex items-center gap-2"><span class="size-2 rounded-full" style="background: {{ $urgency->hex() }}"></span> {{ $urgency->value }} {{ $urgency->label() }}</li>
                         @endforeach
                     </ul>
-                    <p class="mt-2 max-w-36 text-[11px] text-gray-500">Titik = jumlah laporan per kecamatan, warna = urgensi tertinggi.</p>
+                    <p class="mt-2 max-w-36 text-[11px] text-gray-500">Angka = jumlah laporan per tingkat urgensi di tiap kecamatan.</p>
                 </div>
 
                 <x-density-legend />
@@ -167,16 +167,6 @@
     </div>
 
     @if ($selected)
-        <template id="selected-popup">
-            <p class="flex items-center gap-2 text-xs {{ explode(' ', $selected->category->color())[0] }}">
-                {{ $selected->category->label() }}
-                <span style="color: {{ $selected->urgency->hex() }}">{{ $selected->urgency->value }} {{ $selected->urgency->label() }}</span>
-            </p>
-            <p class="mt-2 text-sm font-medium text-gray-900">{{ $selected->title }}</p>
-            <p class="mt-2 text-xs text-gray-600">{{ $selected->kecamatan }}{{ $selected->desa ? ' · Desa '.$selected->desa : '' }}</p>
-            <p class="mt-1 text-xs text-gray-600">Lokasi perkiraan (tingkat {{ $selected->location_precision }})</p>
-        </template>
-
         @include('laporan.detail', ['post' => $selected])
     @endif
 </x-layouts.app>

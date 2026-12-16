@@ -28,6 +28,14 @@
     --color-brand-700: #ae3118;
 }
 
+.map-marker-group {
+    display: flex;
+}
+
+.map-marker-group .map-marker + .map-marker {
+    margin-left: -6px;
+}
+
 .map-marker {
     display: flex;
     align-items: center;

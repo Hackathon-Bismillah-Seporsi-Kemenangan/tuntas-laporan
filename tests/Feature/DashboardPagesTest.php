@@ -81,7 +81,8 @@ it('shows the peta page with filtered markers', function () {
         ->and($markers[0]['kecamatan'])->toBe('Semboro')
         ->and($markers[0]['total'])->toBe(3)
         ->and($markers[0]['most_category'])->toBe('Banjir & Bencana')
-        ->and($markers[0]['top']['title'])->toBe('Air masuk rumah warga');
+        ->and($markers[0]['top']['title'])->toBe('Air masuk rumah warga')
+        ->and($markers[0]['urgencies']->pluck('total', 'label')->all())->toBe(['5 Darurat' => 1, '4 Tinggi' => 1, '3 Sedang' => 1]);
 });
 
 it('lists issues and keeps status changes and notes as history', function () {

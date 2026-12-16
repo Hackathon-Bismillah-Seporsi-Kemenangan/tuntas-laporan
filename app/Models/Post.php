@@ -116,6 +116,13 @@ class Post extends Model
                 'kecamatan' => $kecamatan,
                 'total' => $posts->count(),
                 'color' => $posts->first()->urgency->hex(),
+                // One map badge per urgency level present, most urgent first.
+                'urgencies' => $posts->groupBy(fn (Post $post) => $post->urgency->value)
+                    ->map(fn (Collection $group) => [
+                        'label' => $group->first()->urgency->value.' '.$group->first()->urgency->label(),
+                        'color' => $group->first()->urgency->hex(),
+                        'total' => $group->count(),
+                    ])->values(),
                 'latlng' => $coordinates[$kecamatan],
                 'most_category' => $posts->countBy(fn (Post $post) => $post->category->label())->sortDesc()->keys()->first(),
                 'top' => [
