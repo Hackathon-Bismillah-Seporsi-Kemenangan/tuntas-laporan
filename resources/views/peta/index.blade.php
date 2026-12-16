@@ -3,7 +3,7 @@
 @endphp
 
 <x-layouts.app title="Peta Laporan">
-    <div class="flex min-h-0 flex-1 flex-col lg:h-screen">
+    <div class="flex min-h-0 flex-1 flex-col lg:h-screen lg:flex-none">
         <form method="GET" action="{{ route('peta.index') }}">
             <header class="flex flex-wrap items-start justify-between gap-4 border-b border-gray-200 px-6 pt-6 pb-5 lg:px-7">
                 <div>
@@ -21,7 +21,7 @@
             </div>
         </form>
 
-        <section class="relative min-h-[480px] flex-1 bg-gray-100">
+        <section class="relative min-h-[480px] flex-1 bg-gray-100 lg:min-h-0">
             <div id="map" class="absolute inset-0 z-0" data-markers='@json($markers)' data-kecamatan='@json(config('jember.kecamatan'))'
                 data-detail-url="{{ route('laporan.index') }}" data-boundaries-url="{{ asset('geo/jember-kecamatan.geojson') }}"></div>
 

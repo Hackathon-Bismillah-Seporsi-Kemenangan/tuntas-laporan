@@ -18,7 +18,7 @@
 @endphp
 
 <x-layouts.app title="Laporan Warga" :report-count="$posts->total()">
-    <div class="flex min-h-0 flex-1 flex-col lg:h-screen">
+    <div class="flex min-h-0 flex-1 flex-col lg:h-screen lg:flex-none">
         <header class="border-b border-gray-200 px-6 pt-6 pb-4 lg:px-7">
             <form method="GET" action="{{ route('laporan.index') }}">
                 <input type="hidden" name="urut" value="{{ $filters['urut'] ?? '' }}">
@@ -129,7 +129,7 @@
             </section>
 
             {{-- Map --}}
-            <section class="relative min-h-[480px] flex-1 bg-gray-100">
+            <section class="relative min-h-[480px] flex-1 bg-gray-100 lg:min-h-0">
                 <div id="map" class="absolute inset-0 z-0"
                     data-markers='@json($markers)'
                     data-boundaries-url="{{ asset('geo/jember-kecamatan.geojson') }}"
