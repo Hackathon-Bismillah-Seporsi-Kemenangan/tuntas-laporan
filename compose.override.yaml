@@ -1,0 +1,13 @@
+# Automatically included for local Docker Compose builds.
+# VPS deployment deliberately uses only compose.yaml.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+  nginx:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web-runtime

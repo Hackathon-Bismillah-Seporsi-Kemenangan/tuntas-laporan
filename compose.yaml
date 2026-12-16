@@ -1,0 +1,100 @@
+# Production base. Local builds are provided by compose.override.yaml.
+# Use -f compose.yaml on VPS to use published images only.
+name: tuntas-laporan
+
+x-laravel: &laravel
+  image: ${APP_IMAGE:-tuntas-laporan:local}
+  env_file:
+    - ${APP_ENV_FILE:-.env}
+  environment:
+    APP_ENV: ${APP_ENV:-production}
+    APP_DEBUG: ${APP_DEBUG:-false}
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_PORT: "5432"
+    DB_DATABASE: ${DB_DATABASE:-tuntas_laporan}
+    DB_USERNAME: ${DB_USERNAME:-tuntas}
+    DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    QUEUE_CONNECTION: database
+    DB_QUEUE_RETRY_AFTER: "3900"
+    CACHE_STORE: database
+    SESSION_DRIVER: database
+    LOG_CHANNEL: stderr
+  volumes:
+    - app-storage:/var/www/html/storage/app
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-tuntas_laporan}
+      POSTGRES_USER: ${DB_USERNAME:-tuntas}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  migrate:
+    <<: *laravel
+    user: www-data
+    command: ["php", "artisan", "migrate", "--force", "--no-interaction"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *laravel
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  worker:
+    <<: *laravel
+    user: www-data
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=1", "--timeout=3700"]
+    restart: unless-stopped
+    stop_grace_period: 3700s
+    # RefreshData::current() performs a same-machine PID check.
+    pid: "service:app"
+    depends_on:
+      app:
+        condition: service_healthy
+        restart: true
+
+  nginx:
+    image: ${NGINX_IMAGE:-tuntas-nginx:local}
+    restart: unless-stopped
+    ports:
+      - "${APP_BIND_IP:-127.0.0.1}:${APP_PORT:-8000}:80"
+    depends_on:
+      app:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  postgres-data:
+  app-storage:
