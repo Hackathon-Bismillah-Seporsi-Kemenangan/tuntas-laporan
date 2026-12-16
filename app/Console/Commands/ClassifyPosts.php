@@ -196,8 +196,6 @@ class ClassifyPosts extends Command
             'desa' => $desa,
             'location_precision' => $kecamatan ? ($desa ? 'desa' : 'kecamatan') : null,
             'opd' => in_array($result['opd'] ?? null, config('jember.opd'), true) ? $result['opd'] : null,
-            'likes' => $raw->likes ?? 0,
-            'comments' => $raw->comments ?? 0,
             'confidence' => $this->fraction($result['confidence'] ?? null),
             'authenticity' => $this->fraction($result['authenticity'] ?? null),
             'posted_at' => $raw->posted_at ?? $raw->crawled_at,
@@ -249,8 +247,6 @@ class ClassifyPosts extends Command
      */
     private function classificationInput(RawPost $raw, Collection $parents): array
     {
-        $location = $raw->raw['locationMeta']['address'] ?? $raw->raw['locationName'] ?? null;
-
         return array_filter([
             'id' => $raw->id,
             'jenis' => $raw->media_type === 'comment' ? 'komentar' : 'postingan',
@@ -258,7 +254,7 @@ class ClassifyPosts extends Command
             'konteks' => $raw->parent_post_id
                 ? Str::limit(Privacy::mask($parents->get($raw->platform.':'.$raw->parent_post_id)?->text), 300)
                 : null,
-            'lokasi_tag' => Privacy::mask(is_string($location) ? $location : null),
+            'lokasi_tag' => Privacy::mask($raw->location_name),
         ]);
     }
 }

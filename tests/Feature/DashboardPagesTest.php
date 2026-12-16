@@ -16,7 +16,7 @@ beforeEach(function () {
 
 function floodPosts(): void
 {
-    Post::factory()->create(['category' => Category::BanjirBencana, 'kecamatan' => 'Semboro', 'urgency' => Urgency::Darurat, 'platform' => 'tiktok', 'opd' => 'BPBD', 'title' => 'Air masuk rumah warga', 'text_masked' => 'Air masuk rumah sejak pagi', 'likes' => 0]);
+    Post::factory()->create(['category' => Category::BanjirBencana, 'kecamatan' => 'Semboro', 'urgency' => Urgency::Darurat, 'platform' => 'tiktok', 'opd' => 'BPBD', 'title' => 'Air masuk rumah warga', 'text_masked' => 'Air masuk rumah sejak pagi']);
     Post::factory()->create(['category' => Category::BanjirBencana, 'kecamatan' => 'Semboro', 'urgency' => Urgency::Tinggi, 'platform' => 'instagram', 'opd' => 'BPBD']);
     Post::factory()->create(['category' => Category::BanjirBencana, 'kecamatan' => 'Semboro', 'urgency' => Urgency::Sedang, 'platform' => 'tiktok', 'opd' => null]);
     Post::factory()->create(['category' => Category::JalanJembatan, 'kecamatan' => 'Ambulu', 'urgency' => Urgency::Rendah]);

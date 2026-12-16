@@ -23,7 +23,6 @@ class RawPost extends Model
         return [
             'posted_at' => 'datetime',
             'crawled_at' => 'datetime',
-            'raw' => 'array',
             'processed' => 'boolean',
         ];
     }

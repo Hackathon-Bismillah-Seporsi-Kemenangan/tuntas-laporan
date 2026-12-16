@@ -30,7 +30,7 @@ function llmReturns(array $items): void
 }
 
 it('stores complaints with masked text and validated fields', function () {
-    $this->video->update(['raw' => ['locationName' => 'dekat @warga 081234567890']]);
+    $this->video->update(['location_name' => 'dekat @warga 081234567890']);
     llmReturns([
         ['id' => test()->video->id, 'is_complaint' => true, 'title' => 'Jalan berlubang di depan SMP 2 Tanggul',
             'summary' => 'Warga @warga melaporkan jalan berlubang. Hubungi 081234567890.', 'category' => 'jalan_jembatan',
@@ -49,7 +49,6 @@ it('stores complaints with masked text and validated fields', function () {
         ->and($post->text_masked)->toBe('Jalan depan SMP 2 Tanggul bolong parah, hubungi @[pengguna] [nomor HP]')
         ->and($post->summary)->toBe('Warga @[pengguna] melaporkan jalan berlubang. Hubungi [nomor HP].')
         ->and($post->author_hash)->toBe(hash('sha256', 'test-salt|warga'))
-        ->and($post->likes)->toBe(120)
         ->and($post->authenticity)->toBe(0.8);
     expect($post->review_status)->toBe(ReviewStatus::Approved)
         ->and($post->reviewed_by)->toBeNull()

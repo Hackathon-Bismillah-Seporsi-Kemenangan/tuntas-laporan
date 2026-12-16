@@ -65,12 +65,24 @@ abstract class CrawlCommand extends Command
                 'platform' => $platform,
                 'platform_post_id' => (string) $item[$idKey],
                 'text' => $item['text'] ?? null,
-                'raw' => json_encode($item),
+                'location_name' => self::locationName($item),
                 ...$fields($item),
             ])
             // Same post can match several queries; Postgres upsert rejects duplicate keys in one statement.
             ->unique('platform_post_id')
             ->values();
+    }
+
+    /**
+     * The place tag the author attached (Instagram location, TikTok POI), if any.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    protected static function locationName(array $item): ?string
+    {
+        $location = $item['locationMeta']['address'] ?? $item['locationName'] ?? null;
+
+        return is_string($location) && $location !== '' ? mb_substr($location, 0, 255) : null;
     }
 
     /**
@@ -146,7 +158,7 @@ abstract class CrawlCommand extends Command
             });
 
             RawPost::upsert($updated->all(), ['platform', 'platform_post_id'],
-                ['text', 'processed', 'likes', 'comments', 'shares', 'views', 'media_type', 'raw']);
+                ['text', 'processed', 'likes', 'comments', 'shares', 'views', 'media_type', 'location_name']);
         });
     }
 }

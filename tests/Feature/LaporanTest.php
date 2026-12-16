@@ -52,7 +52,7 @@ it('shows trending videos first by default and preserves urgency and newest sort
     $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'liked-video',
         'media_type' => 'video', 'views' => 100, 'likes' => 500, 'comments' => 2, 'shares' => 1]);
     Post::factory()->create(['raw_post_id' => $raw->id, 'title' => 'Video banyak disukai',
-        'urgency' => Urgency::Rendah, 'likes' => 10, 'posted_at' => now()->subDay()]);
+        'urgency' => Urgency::Rendah, 'posted_at' => now()->subDay()]);
 
     $this->get('/laporan?hari=0')->assertOk()
         ->assertSeeInOrder(['Video banyak disukai', 'Laporan biasa mendesak'])
@@ -148,13 +148,14 @@ it('shows views, likes and shares of the source post', function () {
     $raw = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'metrics', 'media_type' => 'video',
         'views' => 237_700, 'likes' => 3_914, 'comments' => 258, 'shares' => 568]);
     $post = Post::factory()->create(['raw_post_id' => $raw->id]);
-    $comment = Post::factory()->create(['likes' => 12]);
+    $commentRaw = RawPost::create(['platform' => 'instagram', 'platform_post_id' => 'comment-metrics', 'media_type' => 'comment', 'likes' => 12]);
+    $comment = Post::factory()->create(['raw_post_id' => $commentRaw->id]);
 
     $this->get('/laporan?hari=0')
         ->assertSeeInOrder(['tayangan', '237,7 rb', 'suka', '3,9 rb', 'dibagikan', '568']);
     $this->get("/laporan?hari=0&laporan={$post->id}")
         ->assertSeeInOrder(['237,7 rb tayangan', '3,9 rb suka', '258 komentar', '568 dibagikan']);
-    // No source post: views and shares are unknown, so they are hidden instead of shown as 0.
+    // Comments carry no views or shares, so they are hidden instead of shown as 0.
     $this->view('laporan.detail', ['post' => $comment->load('rawPost')])
         ->assertSee('12 suka')
         ->assertDontSee('tayangan')
@@ -187,7 +188,7 @@ it('rejects an invalid status', function () {
 });
 
 it('formats likes in Indonesian short form', function (int $likes, string $label) {
-    expect(Post::factory()->make(['likes' => $likes])->countLabel('likes'))->toBe($label);
+    expect(Post::factory()->make()->setRelation('rawPost', new RawPost(['likes' => $likes]))->countLabel('likes'))->toBe($label);
 })->with([
     [428, '428'],
     [1200, '1,2 rb'],

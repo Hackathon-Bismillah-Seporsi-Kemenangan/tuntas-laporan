@@ -19,6 +19,7 @@ function instagramPost(array $overrides = []): array
         'type' => 'Image',
         'likesCount' => 485,
         'commentsCount' => 52,
+        'locationName' => 'Alun-Alun Tanggul',
         ...$overrides,
     ];
 }
@@ -64,6 +65,7 @@ it('stores instagram posts and comments in raw_posts', function () {
         ->and($post->author_handle)->toBe('jember.keras')
         ->and($post->media_type)->toBe('image')
         ->and($post->likes)->toBe(485)
+        ->and($post->location_name)->toBe('Alun-Alun Tanggul')
         ->and($post->posted_at->toIso8601String())->toBe('2026-12-01T05:16:41+00:00');
 
     expect(RawPost::where('platform_post_id', 'NoComments1')->sole()->likes)->toBeNull();

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\Category;
 use App\Enums\PostStatus;
 use App\Models\Issue;
+use App\Models\RawPost;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,7 +44,8 @@ class IsuController extends Controller
             'issues' => $issues,
             'selected' => $selected,
             // The most urgent, then most liked report as the example quote.
-            'example' => $selected?->posts()->approved()->orderByDesc('urgency')->orderByDesc('likes')->first(),
+            'example' => $selected?->posts()->approved()->orderByDesc('urgency')
+                ->orderByDesc(RawPost::selectRaw('coalesce(likes, 0)')->whereColumn('raw_posts.id', 'posts.raw_post_id'))->first(),
             'active' => $active,
             'urgentCount' => $active->where('max_urgency', '>=', 4)->count(),
             'doneCount' => $all->where('status', PostStatus::Selesai)->count(),

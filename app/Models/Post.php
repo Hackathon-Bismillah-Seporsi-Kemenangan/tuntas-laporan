@@ -85,8 +85,8 @@ class Post extends Model
      */
     public function countLabel(string $metric): ?string
     {
-        // Views and shares exist only on the source post; likes and comments are also copied onto the report.
-        $count = $this->relationLoaded('rawPost') ? ($this->rawPost?->{$metric} ?? $this->getAttribute($metric)) : $this->getAttribute($metric);
+        // Metrics live on the crawled post, refreshed on every crawl.
+        $count = $this->rawPost?->{$metric};
 
         return match (true) {
             $count === null => null,

@@ -11,25 +11,40 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Dashboard-safe table: no author handle and no source URL (the URL contains the handle).
+        // Classified complaint, safe for the dashboard: no author handle and no source URL
+        // (the URL contains the handle). Attention metrics are read from raw_posts.
+        // issue_id is added by the issues migration.
         Schema::create('posts', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('raw_post_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('raw_post_id')->nullable()->unique()->constrained()->nullOnDelete();
             $table->string('platform');
             $table->string('author_hash')->nullable();
+            $table->timestampTz('posted_at')->index();
+
+            // What the LLM understood.
             $table->string('title');
+            $table->text('summary')->nullable();
             $table->text('text_masked');
             $table->string('category')->index();
             $table->unsignedTinyInteger('urgency')->index();
-            $table->string('status')->default('baru')->index();
+            $table->string('opd')->nullable();
+            $table->float('confidence')->nullable();
+            // AI estimate (0-1) that the content is genuine rather than a hoax.
+            $table->float('authenticity')->nullable();
+
+            // Location, empty rather than guessed.
             $table->string('kecamatan')->nullable()->index();
             $table->string('desa')->nullable();
             $table->string('location_precision')->nullable();
-            $table->string('opd')->nullable();
-            $table->unsignedBigInteger('likes')->default(0);
-            $table->unsignedBigInteger('comments')->default(0);
-            $table->float('confidence')->nullable();
-            $table->timestampTz('posted_at')->index();
+
+            // Review gate: only approved reports reach the dashboard.
+            $table->string('review_status')->default('pending')->index();
+            $table->foreignId('reviewed_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestampTz('reviewed_at')->nullable();
+            $table->text('review_note')->nullable();
+
+            // Follow-up by staff.
+            $table->string('status')->default('baru')->index();
             $table->timestamps();
         });
     }
