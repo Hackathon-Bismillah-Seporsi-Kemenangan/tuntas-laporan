@@ -18,7 +18,7 @@
 @endphp
 
 <x-layouts.app title="Laporan Warga" :report-count="$posts->total()">
-    <div class="flex h-screen flex-col">
+    <div class="flex min-h-0 flex-1 flex-col lg:h-screen">
         <header class="border-b border-gray-200 px-6 pt-6 pb-4 lg:px-7">
             <form method="GET" action="{{ route('laporan.index') }}">
                 <input type="hidden" name="urut" value="{{ $filters['urut'] ?? '' }}">

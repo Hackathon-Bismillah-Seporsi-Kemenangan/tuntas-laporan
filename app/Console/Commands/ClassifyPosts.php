@@ -42,8 +42,10 @@ class ClassifyPosts extends Command
         $unprocessed = RawPost::where('processed', false)->orderBy('id')->get();
         $parents = RawPost::whereIn('platform_post_id', $unprocessed->pluck('parent_post_id')->filter())->get()->keyBy(fn (RawPost $p) => $p->platform.':'.$p->platform_post_id);
         [$eligible, $waiting] = $unprocessed->partition(fn (RawPost $raw) => $this->eligibleForClassification($raw, $parents, $trend));
-        // Emoji-only and very short texts carry no complaint; skip them without an LLM call.
-        [$substantive, $tooShort] = $eligible->partition(fn (RawPost $p) => preg_match_all('/\p{L}/u', Privacy::mask($p->text)) >= 12);
+        // Emoji-only and very short texts carry no complaint; exclude masking tokens so "@user1 @user2" is still skipped.
+        [$substantive, $tooShort] = $eligible->partition(
+            fn (RawPost $p) => preg_match_all('/\p{L}/u', str_replace(['@[pengguna]', '[nomor HP]', '[NIK]'], '', Privacy::mask($p->text))) >= 12
+        );
         $candidates = $limit > 0 ? $substantive->take($limit) : $substantive;
         $cacheVersion = $llm->version();
         $stats = ['complaints' => 0, 'skipped' => $tooShort->count(), 'waiting_for_trend' => $waiting->count(), 'not_complaint' => 0, 'missing' => 0];

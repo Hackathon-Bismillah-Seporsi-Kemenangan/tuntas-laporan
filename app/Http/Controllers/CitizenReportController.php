@@ -53,8 +53,8 @@ class CitizenReportController extends Controller
         $report = null;
         try {
             DB::transaction(function () use ($code, $data, $request, &$photoPath, &$report) {
-                // firstOrCreate makes retries idempotent: the same code never creates a second report.
-                $report = CitizenReport::firstOrCreate(['code_hash' => hash('sha256', $code)], [
+                // createOrFirst makes concurrent retries idempotent: the same code never creates a second report.
+                $report = CitizenReport::createOrFirst(['code_hash' => hash('sha256', $code)], [
                     'kecamatan' => $data['kecamatan'],
                     'landmark' => Privacy::mask($data['landmark']),
                     'description' => Privacy::mask($data['description']),

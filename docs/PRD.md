@@ -1,176 +1,94 @@
-# PRD — SuaraJember (nama sementara)
+# PRD — Tuntas Laporan
 
-> Dashboard *social listening* untuk Pemerintah Kabupaten Jember: mengubah keluhan warga di media sosial menjadi informasi yang bisa ditindaklanjuti oleh Bupati dan OPD.
+> Dashboard *social listening* dan kanal aduan warga untuk Pemerintah Kabupaten Jember: mengubah keluhan warga di media sosial maupun laporan web langsung menjadi informasi terstruktur yang bisa ditindaklanjuti oleh Bupati dan OPD.
 
 | | |
 |---|---|
-| Versi | 0.1 (MVP lomba) |
-| Durasi pengerjaan | 7 hari |
-| Tim | 3 orang (Data, AI/Backend, Frontend/Produk) |
-| Wilayah target | Kabupaten Jember, Jawa Timur (31 kecamatan) |
-| Status | Draft |
+| Produk | **Tuntas Laporan** (sebelumnya *SuaraJember*) |
+| Wilayah target | Kabupaten Jember, Jawa Timur (31 kecamatan, 14 OPD) |
+| Status | MVP Berjalan (Laravel 13) |
 
 ---
 
 ## 1. Latar Belakang
 
-Banyak warga Jember lebih memilih "curhat" di media sosial daripada melapor lewat kanal resmi (portal pengaduan Pemkab, LAPOR!). Akibatnya:
+Banyak warga Jember lebih memilih "curhat" di media sosial daripada melapor lewat kanal resmi. Akibatnya:
 
-- Keluhan **tersebar** di banyak platform (Threads, TikTok, Instagram, X) dan **cepat tenggelam**.
+- Keluhan **tersebar** di banyak platform (TikTok, Instagram, Threads) dan **cepat tenggelam**.
 - Pemkab **tidak punya kapasitas** untuk memantau ribuan postingan per hari secara manual.
 - Isu baru diketahui **setelah viral**, sehingga respons bersifat reaktif.
 - Tidak ada data agregat yang menjawab: *"Masalah apa yang paling banyak dikeluhkan, di kecamatan mana, dan apakah makin parah?"*
 
 Konteks lokal Jember yang relevan:
-- Masyarakat **Pandalungan**: campuran bahasa Indonesia, Jawa, dan Madura, sehingga NLP standar sering gagal.
-- Rawan bencana hidrometeorologi (banjir, longsor). Contohnya, status tanggap darurat bencana pernah ditetapkan pada Februari 2026.
+- Masyarakat **Pandalungan**: campuran bahasa Indonesia, Jawa, dan Madura, sehingga pencarian kata kunci biasa sering meleset.
+- Rawan bencana hidrometeorologi (banjir, longsor).
 - Wilayah luas dengan 31 kecamatan, sehingga ketimpangan layanan antarwilayah perlu terlihat.
 
 ## 2. Problem Statement
 
-> Bupati dan OPD Kabupaten Jember tidak memiliki cara yang cepat dan terstruktur untuk mengetahui keluhan warga di media sosial: apa masalahnya, di mana lokasinya, seberapa mendesak, dan dinas mana yang bertanggung jawab.
+> Bupati, Diskominfo, dan OPD Kabupaten Jember tidak memiliki cara yang cepat, terstruktur, dan menjaga privasi untuk memantau keluhan warga di media sosial dan menindaklanjutinya secara terpusat.
 
 ## 3. Tujuan & Non-Tujuan
 
-### Tujuan MVP
-1. Mengumpulkan postingan publik terkait Jember dari minimal **2 platform** (target 4).
-2. Mengklasifikasikan postingan secara otomatis: **keluhan atau bukan, kategori, sentimen, urgensi, lokasi (kecamatan), dan OPD terkait**.
-3. Menyajikan **dashboard** berisi tren, top isu, dan peta per kecamatan.
-4. Menghasilkan **ringkasan eksekutif mingguan** otomatis untuk Bupati.
-5. Mendeteksi **lonjakan isu** (spike) dan mengirim notifikasi.
+### Tujuan MVP (Terimplementasi)
+1. Mengumpulkan postingan dan komentar publik terkait Jember dari **3 platform** (TikTok, Instagram, Threads) serta menyediakan **kanal aduan web langsung** (`/aduan`).
+2. Mengklasifikasikan postingan secara otomatis dengan AI lokal: **keluhan atau bukan, judul, ringkasan, kategori, urgensi (1–5), skor keyakinan & keaslian, lokasi (kecamatan/desa), dan OPD terkait**.
+3. Menjaga kualitas dan keamanan tampilan lewat **gate tinjauan**: keputusan otomatis untuk video ramai (`VideoDecision`) dan antrean verifikasi/koreksi petugas untuk laporan teks (`/tinjauan`).
+4. Menyajikan **dashboard** berisi ringkasan eksekutif (`/ringkasan`), feed laporan & panel detail (`/laporan`), peta sebaran/kepadatan 31 kecamatan (`/peta`), dan pengelompokan isu (`/isu`).
+5. Melacak tindak lanjut isu (`baru` → `diteruskan` → `ditangani` → `selesai`) beserta catatan petugas, serta pelacakan privat untuk aduan web (`/aduan/lacak`).
 
-### Non-Tujuan (di luar MVP)
+### Non-Tujuan (di luar cakupan)
 - Identifikasi atau profiling individu pengkritik. **Dilarang secara desain.**
-- Membalas postingan warga secara otomatis.
-- Integrasi resmi ke sistem internal Pemkab (SP4N-LAPOR!, e-office).
-- Aplikasi mobile native.
+- Membalas postingan warga di media sosial secara otomatis.
+- Aplikasi mobile native (warga mengakses `/aduan` via browser mobile/PWA-friendly).
 
 ## 4. Persona
 
-| Persona | Kebutuhan | Frekuensi | Bentuk output |
-|---|---|---|---|
-| **Bupati** | Gambaran besar, isu prioritas, bahan keputusan | Mingguan / saat ada lonjakan | Ringkasan 1 halaman + notifikasi |
-| **Staf Diskominfo / Humas** | Memantau, memverifikasi, meneruskan ke OPD | Harian | Dashboard lengkap + feed keluhan |
-| **Kepala OPD** (PU, DLH, Dinkes, dll.) | Keluhan sesuai bidangnya + lokasi | Harian / mingguan | Tampilan terfilter per OPD |
-
-## 5. User Stories
-
-| ID | Sebagai… | Saya ingin… | Agar… | Prioritas |
-|---|---|---|---|---|
-| US-01 | Bupati | melihat 5 isu teratas minggu ini | tahu apa yang harus diprioritaskan | P0 |
-| US-02 | Bupati | membaca ringkasan mingguan dalam bahasa sederhana | tidak perlu membuka banyak grafik | P0 |
-| US-03 | Staf Diskominfo | melihat peta keluhan per kecamatan | tahu wilayah mana yang paling bermasalah | P0 |
-| US-04 | Staf Diskominfo | memfilter keluhan berdasarkan kategori, platform, tanggal, dan kecamatan | bisa menelusuri isu tertentu | P0 |
-| US-05 | Staf Diskominfo | melihat contoh postingan (sudah dianonimkan) dari tiap isu | bisa memverifikasi isunya nyata | P0 |
-| US-06 | Staf Diskominfo | menerima notifikasi jika ada lonjakan isu | bisa merespons sebelum viral | P1 |
-| US-07 | Kepala OPD | melihat keluhan yang hanya terkait dinas saya | fokus ke tanggung jawab saya | P1 |
-| US-08 | Staf Diskominfo | menandai status isu (baru → diteruskan → ditangani → selesai) | progres tindak lanjut terlacak | P1 |
-| US-09 | Staf Diskominfo | mengoreksi kategori atau lokasi hasil AI | data makin akurat | P2 |
-| US-10 | Bupati | mengunduh laporan PDF | bisa dibawa ke rapat | P2 |
-
-P0 = wajib ada saat demo · P1 = sangat diharapkan · P2 = jika ada waktu
-
-## 6. Fitur & Requirement Fungsional
-
-### F1. Pengumpulan Data (Crawler)
-- FR-1.1 Mengambil postingan publik berdasarkan **daftar keyword** (lihat `TAXONOMY.md`): nama daerah, kecamatan, landmark, dan akun lokal populer.
-- FR-1.2 Setiap platform punya **adapter** terpisah dengan output skema seragam (`RawPost`).
-- FR-1.3 Menyimpan: id platform, teks/caption, waktu, URL, metrik engagement, tipe media, dan komentar teratas (jika tersedia).
-- FR-1.4 Mendukung **mode impor** (CSV/JSONL) agar demo tetap jalan walau crawler diblokir.
-- FR-1.5 Deduplikasi berdasarkan id platform dan kemiripan teks.
-
-### F2. Pemrosesan & AI
-- FR-2.1 Normalisasi teks: slang, singkatan, emoji, dan kata Jawa/Madura umum.
-- FR-2.2 **Masking data pribadi** sebelum disimpan di tabel olahan: username, nomor HP, NIK, dan nama orang.
-- FR-2.3 Klasifikasi oleh LLM dengan output JSON terstruktur:
-  - `is_relevant` (benar-benar soal Jember?)
-  - `is_complaint` (keluhan/aspirasi atau bukan?)
-  - `category` dan `subcategory`
-  - `sentiment` (negatif / netral / positif)
-  - `urgency` (1–5)
-  - `location_text`, `kecamatan`, `desa` (jika ada)
-  - `opd` (dinas terkait)
-  - `summary` (1 kalimat)
-- FR-2.4 Geocoding berbasis **gazetteer** Jember (kecamatan, desa, landmark).
-- FR-2.5 **Pengelompokan isu** (clustering): postingan serupa digabung menjadi satu "isu", misalnya "Jalan rusak di Jl. X, Kec. Y".
-- FR-2.6 **Deteksi lonjakan**: volume keluhan per kategori × kecamatan dibandingkan baseline 7 hari.
-
-### F3. Dashboard
-- FR-3.1 **Halaman Ringkasan (Bupati)**: KPI (total keluhan, % negatif, isu urgen), top 5 isu, ringkasan AI, dan tren 30 hari.
-- FR-3.2 **Peta**: choropleth 31 kecamatan dengan filter per kategori.
-- FR-3.3 **Feed Keluhan**: daftar dengan filter (kategori, platform, kecamatan, urgensi, tanggal).
-- FR-3.4 **Detail Isu**: ringkasan, jumlah postingan, sebaran lokasi, contoh postingan anonim, tautan sumber, dan status tindak lanjut.
-- FR-3.5 **Tampilan per OPD**.
-
-### F4. Notifikasi & Laporan
-- FR-4.1 Bot Telegram (untuk demo) mengirim alert lonjakan dan ringkasan mingguan.
-- FR-4.2 Ekspor laporan mingguan (PDF/Markdown).
-
-### F5. Tindak Lanjut (P1)
-- FR-5.1 Status isu: `baru`, `diteruskan`, `ditangani`, `selesai`.
-- FR-5.2 Catatan dan riwayat perubahan status.
-
-## 7. Requirement Non-Fungsional
-
-| Aspek | Target MVP |
-|---|---|
-| Latensi pipeline | Postingan baru tampil di dashboard < 30 menit setelah di-crawl |
-| Akurasi klasifikasi keluhan | ≥ 80% pada 200 data uji berlabel manual |
-| Akurasi kategori | ≥ 70% (macro-F1) |
-| Akurasi lokasi (kecamatan) | ≥ 60% dari postingan yang menyebut lokasi |
-| Volume demo | ≥ 2.000 postingan, ≥ 500 keluhan teridentifikasi |
-| Performa dashboard | Halaman utama < 3 detik |
-| Biaya LLM | < Rp200.000 untuk seluruh masa lomba (gunakan model kecil + batching) |
-| Bahasa UI | Bahasa Indonesia |
-
-## 8. Privasi, Etika & Hukum
-
-Bagian ini adalah **nilai jual** produk, bukan sekadar catatan kaki.
-
-1. **Hanya data publik.** Tidak mengakses akun privat atau grup tertutup.
-2. **Anonimisasi.** Dashboard menampilkan isu, bukan identitas. Username di-hash, dan wajah di thumbnail tidak ditampilkan.
-3. **Prinsip UU No. 27/2022 (PDP)**: minimisasi data, pembatasan tujuan (hanya untuk perbaikan layanan publik), dan retensi terbatas (data mentah dihapus setelah 90 hari).
-4. **Anti-penyalahgunaan.** Tidak ada fitur pencarian berdasarkan nama orang, tidak ada daftar "akun pengkritik", dan log audit untuk setiap akses detail.
-5. **Kepatuhan platform.** Tim memeriksa ToS tiap platform dan aturan lomba sebelum crawling. Gunakan API resmi atau penyedia data jika memungkinkan, dan siapkan dataset cadangan.
-6. **Transparansi AI.** Setiap hasil klasifikasi bisa dikoreksi manusia, dan skor keyakinan ditampilkan.
-
-## 9. Metrik Keberhasilan
-
-**Untuk lomba (demo):**
-- Seluruh alur berjalan end-to-end: crawl → klasifikasi → dashboard → notifikasi.
-- Bisa menunjukkan ≥ 3 isu nyata di Jember yang terdeteksi otomatis, beserta lokasinya.
-- Hasil evaluasi akurasi tertulis (tabel precision/recall).
-
-**Untuk produk (jika dipakai Pemkab):**
-- Waktu dari keluhan muncul sampai diketahui OPD: dari hitungan hari menjadi < 24 jam.
-- Persentase isu yang ditindaklanjuti.
-- Penurunan volume keluhan pada kategori yang sudah ditangani.
-
-## 10. Risiko & Mitigasi
-
-| Risiko | Dampak | Mitigasi |
+| Persona | Kebutuhan | Bentuk output |
 |---|---|---|
-| Crawler diblokir / API tidak tersedia | Tinggi | Adapter modular, mode impor CSV, dataset cadangan dikumpulkan di Hari 1–2 |
-| LLM salah klasifikasi bahasa Jawa/Madura | Sedang | Few-shot examples lokal, kamus slang, evaluasi + perbaikan prompt |
-| Lokasi tidak terdeteksi | Sedang | Gazetteer landmark lokal, fallback "Jember (umum)" |
-| Biaya LLM membengkak | Rendah | Pre-filter keyword sebelum LLM, batching, model kecil, cache |
-| Juri menganggap alat ini untuk pengawasan warga | Tinggi | Bagian privasi kuat, demo fitur anonimisasi, narasi "mendengar, bukan mengawasi" |
-| Waktu 7 hari tidak cukup | Tinggi | Prioritas P0 ketat, freeze fitur di Hari 5 |
+| **Bupati** | Gambaran besar dan isu prioritas periode ini | Halaman `/ringkasan` (KPI, ringkasan, volume 7/30 hari, top 5 isu, peta mini) |
+| **Staf Diskominfo / Humas** | Memantau, memverifikasi/mengoreksi AI, dan meneruskan keluhan | Halaman `/tinjauan`, `/tinjauan/aduan`, `/laporan`, `/peta`, `/isu`, dan tombol **Perbarui** |
+| **Kepala OPD** | Keluhan sesuai bidangnya + lokasi | Filter per kategori/kecamatan di `/laporan` dan per OPD di `/isu` *(role login terpisah per OPD: pasca-MVP)* |
+| **Warga Jember (Guest)** | Menyampaikan keluhan langsung dengan foto/lokasi dan melacak progres tanpa akun | Halaman `/aduan`, `/aduan/diterima`, `/aduan/lacak`, plus notifikasi email opsional |
 
-## 11. Asumsi & Pertanyaan Terbuka
+## 5. Fitur & Requirement Fungsional
 
-- [ ] Platform mana yang realistis diakses dalam 7 hari? Putuskan di Hari 1 (lihat `ARCHITECTURE.md` §3).
-- [ ] Apakah aturan lomba mengizinkan scraping, atau harus memakai data dummy/API resmi?
-- [ ] Provider LLM yang dipakai? Pastikan ada kredit/API key.
-- [ ] Apakah ada kontak di Diskominfo Jember untuk validasi kebutuhan? Ini nilai plus besar untuk pitching.
-- [ ] Nama produk final.
+### F1. Pengumpulan Data Sosial Media (`crawl:*`)
+- Mengambil postingan dan komentar publik dari TikTok, Instagram, dan Threads melalui Apify (`App\Console\Commands\Crawl*`).
+- Deduplikasi berdasarkan `(platform, platform_post_id)` dan update metrik engagement tanpa membuang status `processed` jika teks tidak berubah.
+- **Video Attention Gate (`VideoTrend`):** Video dengan engagement rendah ditahan (`processed = false`) dan tidak diambil komentarnya sampai perhatian publik naik pada crawl berikutnya.
 
-## 12. Skenario Demo (3–5 menit)
+### F2. Pemrosesan & AI (`pipeline:classify`, `pipeline:decide-videos`, `pipeline:cluster`)
+- Prefilter teks terlalu pendek / hanya emoji (termasuk setelah menghapus placeholder PII).
+- **Masking data pribadi (`Privacy`):** menyensor `@username`, nomor HP, dan NIK sebelum teks dikirim ke LLM maupun disimpan ke `posts`, serta meng-hash `author_handle` dengan `AUTHOR_HASH_SALT`.
+- Klasifikasi oleh LLM OpenAI-compatible (`App\Services\Llm`, default lokal `qwen/qwen3.5-9b`) dengan JSON schema strict, `temperature = 0`, fallback server, dan caching hasil (`classification_cache`).
+- Validasi ketat terhadap enum `Category` (8 kategori), `Urgency` (1–5), 31 `kecamatan`, dan 14 `opd` di `config/jember.php`.
+- **Pengelompokan isu (`ClusterPosts`):** menggabungkan `Post::approved()` dengan kategori (selain `lainnya`) dan `kecamatan` yang sama menjadi satu `Issue` terbuka.
 
-1. **Hook**: tampilkan postingan TikTok viral tentang jalan rusak di Jember. "Bupati tahu dari mana? Biasanya setelah viral."
-2. **Halaman Ringkasan**: "Minggu ini ada 312 keluhan. Isu teratas: jalan rusak di Kec. X."
-3. **Peta**: klik kecamatan untuk melihat detail isu dan contoh postingan (anonim).
-4. **Alert live**: picu lonjakan dan tunjukkan notifikasi masuk ke Telegram.
-5. **Ringkasan AI** untuk Bupati.
-6. **Privasi**: tunjukkan bahwa username tidak bisa dilihat.
-7. **Penutup**: akurasi, biaya operasional per bulan, dan rencana pengembangan.
+### F3. Gate Tinjauan & Tindak Lanjut Petugas (`/tinjauan`, `/isu`, `/laporan`)
+- **Non-video:** masuk antrean `/tinjauan` (`pending`), dapat dikoreksi, disetujui (`approved`), ditolak dengan alasan wajib (`rejected`), atau dibuka ulang (`buka-ulang`).
+- **Video:** diputuskan otomatis oleh `VideoDecision` (ramai + urgensi ≥ 4 + confidence ≥ 0,75; atau 3× ambang ramai dengan urgensi ≥ 3).
+- **Tautan sumber on-demand:** URL asli (yang mengandung handle penulis) hanya diakses via `/laporan/{post}/sumber` atau `/tinjauan/{post}/sumber`, tidak pernah dirender di HTML daftar.
+- **Tindak lanjut:** ubah status laporan (`PATCH /laporan/{post}/status`) dan status/catatan isu (`POST /isu/{issue}/catatan`).
+
+### F4. Kanal Aduan Warga Langsung (`/aduan`, `/aduan/lacak`, `/tinjauan/aduan`)
+- Formulir publik tanpa akun dengan peta interaktif Leaflet, geolokasi perangkat, pembacaan EXIF GPS foto di browser, dan pengisian manual.
+- Idempoten per `submission` UUID, rate-limited, PII-masked, dan foto di-re-encode tanpa EXIF melalui GD (`ComplaintPhoto`).
+- Warga memperoleh kode pelacakan 20 karakter (`XXXX-XXXX-XXXX-XXXX-XXXX`) dan opsional email notifikasi saat diterima & selesai.
+- Petugas meninjau aduan web di `/tinjauan/aduan` (dengan filter status `diterima` → `ditinjau` → `ditangani` → `selesai`), mengisi kategori/OPD/isu terkait, serta menulis pesan progres untuk pelapor.
+
+### F5. Dashboard & Pembaruan Latar Belakang
+- `/ringkasan`, `/laporan`, `/peta` (mode titik & kepadatan GeoJSON 31 kecamatan), `/isu`, dan tombol **Perbarui** (`RefreshData` job dengan batas harian `refresh_daily_limit = 3` dan opsi hentikan proses).
+
+### Backlog Pasca-MVP (Belum Diimplementasikan)
+- Deteksi lonjakan otomatis (spike detection) dan notifikasi bot Telegram.
+- Ringkasan eksekutif naratif oleh LLM & ekspor laporan mingguan PDF.
+- Clustering berbasis embedding vektor untuk memisahkan sub-masalah berbeda dalam kategori & kecamatan yang sama.
+- Integrasi `citizen_reports` ke agregasi statistik/peta dashboard utama serta role akses terpisah per OPD.
+
+## 6. Privasi, Etika & Hukum
+
+1. **Hanya data publik atau aduan sukarela.** Tidak mengakses akun privat atau grup tertutup.
+2. **Anonimisasi.** `author_handle` mentah hanya ada di `raw_posts`. Dashboard memakai `author_hash` dan `text_masked`. Foto aduan web disimpan di disk privat tanpa EXIF dan hanya bisa diakses petugas login.
+3. **Prinsip UU No. 27/2022 (PDP):** minimisasi data, pembatasan tujuan, enkripsi email pelapor (`encrypted` cast), dan tidak ada fitur pencarian berdasarkan nama/akun warga.
+4. **Transparansi AI:** skor keyakinan dan keaslian ditampilkan, serta setiap klasifikasi teks melewati verifikasi dan koreksi manusia sebelum tayang.

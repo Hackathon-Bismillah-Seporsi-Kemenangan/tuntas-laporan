@@ -52,10 +52,17 @@
         @endif
     </section>
 
-    @if ($post->opd)
+    @if ($post->opd || $post->issue_id)
         <section class="mt-6 border-b border-gray-100 pb-5 text-sm">
-            <p class="text-gray-600">OPD terkait</p>
-            <p class="mt-2">{{ $post->opd }}</p>
+            @if ($post->opd)
+                <p class="text-gray-600">OPD terkait</p>
+                <p class="mt-2">{{ $post->opd }}</p>
+            @endif
+            @if ($post->issue_id)
+                <a href="{{ route('isu.index', ['isu' => $post->issue_id, 'hari' => 0]) }}" class="mt-3 inline-flex items-center gap-1 text-brand-700 hover:underline">
+                    Lihat isu terkait <x-icon name="arrow-right" class="size-3.5" />
+                </a>
+            @endif
         </section>
     @endif
 

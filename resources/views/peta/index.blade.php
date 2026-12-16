@@ -3,7 +3,7 @@
 @endphp
 
 <x-layouts.app title="Peta Laporan">
-    <div class="flex h-screen flex-col">
+    <div class="flex min-h-0 flex-1 flex-col lg:h-screen">
         <form method="GET" action="{{ route('peta.index') }}">
             <header class="flex flex-wrap items-start justify-between gap-4 border-b border-gray-200 px-6 pt-6 pb-5 lg:px-7">
                 <div>

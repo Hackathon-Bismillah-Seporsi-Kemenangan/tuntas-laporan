@@ -72,7 +72,10 @@
                 </form>
 
                 <div class="mt-8 text-center text-xs text-gray-600">
-                    <a href="{{ route('aduan.create') }}" class="mb-5 inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-50 px-4 text-sm font-medium text-brand-700">Buat aduan warga <x-icon name="arrow-right" /></a>
+                    <div class="mb-5 flex flex-wrap items-center justify-center gap-2">
+                        <a href="{{ route('aduan.create') }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-50 px-4 text-sm font-medium text-brand-700 hover:bg-brand-100">Buat aduan warga <x-icon name="arrow-right" /></a>
+                        <a href="{{ route('aduan.track') }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-200 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">Lacak aduan</a>
+                    </div>
                     <p>Belum memiliki akun atau kesulitan masuk?</p>
                     <p class="mt-2 text-sm text-brand-700">Hubungi administrator</p>
                     <p class="mt-2 text-gray-500">Akun disediakan oleh administrator instansi.</p>

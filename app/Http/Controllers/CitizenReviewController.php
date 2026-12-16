@@ -20,11 +20,23 @@ use Throwable;
 
 class CitizenReviewController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $filters = $request->validate(['status' => ['nullable', Rule::in(CitizenReport::STATUSES)]]);
+        $activeStatus = $filters['status'] ?? null;
+
         return view('aduan.review', [
-            'reports' => CitizenReport::with('updates')->latest('id')->paginate(10),
+            'reports' => CitizenReport::with('updates')
+                ->when($activeStatus, fn ($query, string $status) => $query->where('status', $status))
+                ->latest('id')
+                ->paginate(10)
+                ->withQueryString(),
             'issues' => Issue::orderByDesc('id')->get(['id', 'title']),
+            'activeStatus' => $activeStatus,
+            'statusCounts' => CitizenReport::query()
+                ->select('status', DB::raw('count(*) as total'))
+                ->groupBy('status')
+                ->pluck('total', 'status'),
         ]);
     }
 
@@ -45,7 +57,7 @@ class CitizenReviewController extends Controller
             // Lock the row so two officers cannot update the same report at once.
             $current = CitizenReport::lockForUpdate()->findOrFail($report->id);
             // Optimistic check: the form must be based on the latest timeline entry.
-            if ((int) $data['last_update'] !== (int) $current->updates()->max('id')) {
+            if ((int) $data['last_update'] !== (int) ($current->updates()->max('id') ?? 0)) {
                 throw ValidationException::withMessages(['status' => 'Petugas lain telah memperbarui aduan ini. Periksa status terbaru.']);
             }
             // Status only moves forward: diterima -> ditinjau -> ditangani -> selesai.
@@ -54,10 +66,17 @@ class CitizenReviewController extends Controller
             }
             $previous = $current->status;
             $current->fill(collect($data)->only(['category', 'opd', 'issue_id', 'status'])->all());
-            // Add a timeline entry only when something changed, so the history stays meaningful.
-            if ($current->isDirty() || filled($data['message'] ?? null)) {
+            $hasMessage = filled($data['message'] ?? null);
+            $statusChanged = $current->isDirty('status');
+            if ($current->isDirty()) {
                 $current->save();
-                $current->updates()->create(['status' => $current->status, 'message' => filled($data['message'] ?? null) ? Privacy::mask($data['message']) : null]);
+            }
+            // Add a citizen-visible timeline entry only when status changed or the officer left a message.
+            if ($statusChanged || $hasMessage) {
+                $current->updates()->create([
+                    'status' => $current->status,
+                    'message' => $hasMessage ? Privacy::mask($data['message']) : null,
+                ]);
                 // Remember the first transition to "selesai" so the citizen is notified once.
                 if ($previous !== 'selesai' && $current->status === 'selesai') {
                     $completed = $current;

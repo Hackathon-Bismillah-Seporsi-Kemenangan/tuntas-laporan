@@ -48,8 +48,36 @@ it('accepts a citizen report once and tracks staff updates with its private code
     Mail::assertSent(CitizenReportCompleted::class, fn ($mail) => $mail->hasTo('warga@example.com'));
     Mail::assertSentCount(2);
     auth()->logout();
-    $this->post('/aduan/lacak', ['code' => strtolower($code)])->assertOk()->assertSee('Ditangani')->assertSee($update['message'])->assertDontSee($report->description);
+    $this->post('/aduan/lacak', ['code' => strtolower($code)])->assertOk()->assertSee('Ditangani')->assertSee($update['message'])->assertSee($report->landmark)->assertDontSee($report->description);
     $this->post('/aduan/lacak', ['code' => 'tidak-valid'])->assertSee('Kode belum ditemukan')->assertDontSee($update['message']);
+});
+
+it('filters citizen reports by status on the staff review page', function () {
+    $diterima = CitizenReport::create(['code_hash' => hash('sha256', 'CODE1'), 'kecamatan' => 'Ambulu', 'landmark' => 'Pasar Ambulu', 'description' => 'Jalan berlubang di depan pasar.', 'status' => 'diterima']);
+    $diterima->updates()->create(['status' => 'diterima']);
+    $selesai = CitizenReport::create(['code_hash' => hash('sha256', 'CODE2'), 'kecamatan' => 'Semboro', 'landmark' => 'Balai Desa Semboro', 'description' => 'Lampu jalan padam.', 'status' => 'selesai']);
+    $selesai->updates()->create(['status' => 'selesai']);
+
+    $this->actingAs(User::factory()->create());
+    $this->get('/tinjauan/aduan?status=diterima')->assertOk()->assertSee('Pasar Ambulu')->assertDontSee('Balai Desa Semboro');
+    $this->get('/tinjauan/aduan?status=selesai')->assertOk()->assertSee('Balai Desa Semboro')->assertDontSee('Pasar Ambulu');
+});
+
+it('does not add a duplicate timeline entry when only category or opd changes without a message', function () {
+    $report = CitizenReport::create(['code_hash' => hash('sha256', 'CODE3'), 'kecamatan' => 'Ambulu', 'landmark' => 'Pasar Ambulu', 'description' => 'Jalan berlubang di depan pasar.', 'status' => 'diterima']);
+    $initial = $report->updates()->create(['status' => 'diterima']);
+
+    $this->actingAs(User::factory()->create())
+        ->patch(route('aduan.update', $report), [
+            'last_update' => $initial->id,
+            'status' => 'diterima',
+            'category' => 'jalan_jembatan',
+            'opd' => 'Dinas PU Bina Marga dan Sumber Daya Air',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($report->fresh()->category)->toBe('jalan_jembatan')
+        ->and($report->updates()->count())->toBe(1);
 });
 
 it('re-encodes the optional photo for staff access', function () {

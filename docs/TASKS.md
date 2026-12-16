@@ -1,4 +1,6 @@
-# TASKS — Rencana 7 Hari (3 Orang)
+# TASKS — Rencana 7 Hari (Arsip Rencana Awal)
+
+> **Catatan:** File ini adalah catatan rencana sprint awal saat masih merencanakan stack Python/Next.js. Untuk status implementasi aktual pada arsitektur Laravel 13 saat ini, lihat [TODO.md](TODO.md) dan [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Pembagian Peran
 

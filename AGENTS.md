@@ -6,7 +6,7 @@ Panduan untuk AI coding agent (Claude Code, Cursor, Copilot, dll.) dan anggota t
 
 **Tuntas Laporan** adalah dashboard social listening untuk Pemkab Jember. Sistem ini mengumpulkan postingan publik dari Threads, TikTok, Instagram, dan X, lalu mengklasifikasikannya dengan LLM menjadi keluhan per kategori, kecamatan, dan OPD, dan menampilkannya untuk Bupati dan OPD.
 
-Ini proyek **lomba berdurasi 7 hari** dengan 3 orang. Prioritaskan **demo yang berjalan end-to-end** di atas kesempurnaan.
+Prioritaskan **demo yang berjalan end-to-end** di atas kesempurnaan.
 
 Baca sebelum mengerjakan apa pun:
 - `PRD.md`: apa yang dibangun dan prioritasnya (P0/P1/P2)

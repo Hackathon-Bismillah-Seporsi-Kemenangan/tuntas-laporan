@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    config(['jember.author_hash_salt' => 'test-salt', 'services.llm.url' => 'http://llm.test/v1']);
+    config(['jember.author_hash_salt' => 'test-salt', 'services.llm.url' => 'http://llm.test/v1', 'services.llm.reasoning_effort' => 'none']);
     Http::preventStrayRequests();
 
     $this->video = RawPost::create(['platform' => 'tiktok', 'platform_post_id' => 'v1', 'author_handle' => 'warga', 'media_type' => 'video',
@@ -248,5 +248,18 @@ it('refuses to run without a hash salt', function () {
     config(['jember.author_hash_salt' => null]);
 
     $this->artisan('pipeline:classify')->assertFailed();
+    Http::assertNothingSent();
+});
+
+it('skips posts whose letters only come from masked PII placeholders', function () {
+    $this->video->update(['processed' => true]);
+    $this->comment->update(['processed' => true]);
+    $mentionOnly = RawPost::create(['platform' => 'threads', 'platform_post_id' => 'm1', 'media_type' => 'text',
+        'text' => '@user1 @user2 081234567890']);
+
+    $this->artisan('pipeline:classify')->assertSuccessful();
+
+    expect($mentionOnly->fresh()->processed)->toBeTrue()
+        ->and(Post::count())->toBe(0);
     Http::assertNothingSent();
 });

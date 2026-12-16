@@ -63,10 +63,15 @@ Relevance is low: keyword `jember` is mostly chatter, job offers and selling. Fi
 
 ## "Perbarui" Button
 
-Every dashboard page has **Perbarui**. It queues job `App\Jobs\RefreshData`: `crawl:tiktok`, `crawl:instagram`, `crawl:threads` (each `--limit=10 --comments=10 --days=7`), then `pipeline:classify` (which also groups issues). A dialog shows the current step and reloads the page when done.
+Every dashboard page has **Perbarui**. It queues job `App\Jobs\RefreshData`:
+1. `crawl:tiktok`, `crawl:instagram`, `crawl:threads` in parallel (each `--limit=10 --comments=10 --days=7`)
+2. `pipeline:classify` (which also runs `pipeline:cluster`)
+3. `pipeline:decide-videos` (re-checks rejected/pending videos whose attention went viral)
+
+A dialog shows the current step and reloads the page when done.
 
 - **Needs a queue worker** with a long timeout: `composer run dev` (already set), or `php artisan queue:work --timeout=3700`. Without a worker the dialog stays on "Menunggu antrean" and tells you to start one.
-- About 10–40 minutes and about $1 of Apify credit per click. A second click while it runs does not start another run.
+- Limited to `refresh_daily_limit` runs per day (`3` in `config/jember.php`), counted when a run starts. A second click while it runs does not start another run, and the user can stop an active run after the current step finishes.
 - If one platform fails, the others still run; the dialog lists what failed.
 
 ## Video Attention Gate
