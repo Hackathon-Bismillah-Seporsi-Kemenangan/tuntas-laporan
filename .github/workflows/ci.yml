@@ -48,7 +48,6 @@ jobs:
   container-check:
     name: Build and smoke-test containers
     needs: test
-    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -57,80 +56,44 @@ jobs:
           persist-credentials: false
       - run: bash deploy/ci-smoke.sh
 
-  publish:
-    name: Publish tested images to GHCR
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Build and smoke-test exact images
-        run: bash deploy/ci-smoke.sh
-
-      - name: Publish images tagged by commit SHA
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker tag tuntas-laporan:local "$repo:$GITHUB_SHA"
-          docker tag tuntas-nginx:local "$repo-nginx:$GITHUB_SHA"
-          docker push "$repo:$GITHUB_SHA"
-          docker push "$repo-nginx:$GITHUB_SHA"
-          docker logout ghcr.io
-
+  # Same flow as CariAmbulan: a self-hosted runner on the VPS syncs the
+  # checkout and builds there. No registry, SSH keys or GitHub secrets.
   deploy:
-    name: Deploy to VPS over verified SSH
-    needs: publish
-    # Disabled until the VPS cutover (old stack vs /opt/tuntas-laporan) is decided.
-    if: false && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    name: Deploy on VPS (self-hosted runner)
+    needs: [test, container-check]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 90
-    environment: production
     concurrency:
       group: tuntas-production-vps
       cancel-in-progress: false
+    env:
+      APP_DIR: ${{ vars.APP_DIR || '/var/www/tuntas-laporan' }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Transfer release manifest and deploy
-        shell: bash
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_PORT: ${{ secrets.VPS_PORT }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+      # .env, storage and backups stay on the VPS; excluded paths are never deleted.
+      - name: Sync source to VPS app directory
         run: |
-          set -Eeuo pipefail
-          umask 077
-          : "${VPS_HOST:?Set VPS_HOST}" "${VPS_USER:?Set VPS_USER}" "${VPS_SSH_KEY:?Set VPS_SSH_KEY}" "${VPS_KNOWN_HOSTS:?Set VPS_KNOWN_HOSTS}"
-          port="${VPS_PORT:-22}"
-          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
-          [[ "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
-          [[ "$port" =~ ^[0-9]{1,5}$ ]] && (( 10#$port >= 1 && 10#$port <= 65535 ))
-          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
-          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          [[ "$image" =~ ^ghcr\.io/[a-z0-9._-]+/[a-z0-9._-]+$ ]]
-          ssh_dir="$(mktemp -d)"
-          trap 'rm -rf "$ssh_dir"' EXIT
-          printf '%s\n' "$VPS_SSH_KEY" > "$ssh_dir/key"
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          chmod 600 "$ssh_dir/key" "$ssh_dir/known_hosts"
-          opt=(-i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=3)
-          target="$VPS_USER@$VPS_HOST"
-          remote="/opt/tuntas-laporan/releases/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          ssh "${opt[@]}" -p "$port" "$target" "umask 077; mkdir -p '$remote'"
-          scp "${opt[@]}" -P "$port" compose.yaml deploy/release.sh deploy/rollback.sh "$target:$remote/"
-          ssh "${opt[@]}" -p "$port" "$target" "bash '$remote/release.sh' '$GITHUB_SHA' '$image'"
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='storage/' \
+            --exclude='backups/' \
+            --exclude='.deploy.lock' \
+            --exclude='vendor/' \
+            --exclude='node_modules/' \
+            ./ "$APP_DIR/"
+
+      - name: Build, back up, migrate and restart
+        run: bash "$APP_DIR/deploy/release.sh"
+
+      - name: Health check
+        run: |
+          port=$(grep -E '^APP_PORT=[0-9]+$' "$APP_DIR/.env" | tail -n1 | cut -d= -f2 || true)
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 \
+            "http://127.0.0.1:${port:-8000}/up" -o /dev/null
+          echo "Application is healthy"
