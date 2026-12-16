@@ -42,7 +42,7 @@ trap cleanup EXIT
 dc config --quiet
 dc build app nginx
 dc up -d --no-build
-curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/up
+curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/up
 curl --fail --silent --show-error http://127.0.0.1:8000/login > /dev/null
 dc exec -T app php artisan migrate:status
 dc exec -T worker php -r 'exit(extension_loaded("pcntl") && extension_loaded("posix") ? 0 : 1);'
