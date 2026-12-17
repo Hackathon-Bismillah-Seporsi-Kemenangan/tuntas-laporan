@@ -30,6 +30,7 @@
                     <p class="mt-1 flex items-center gap-1 text-sm text-gray-600"><x-icon name="map-pin" /> {{ $report->kecamatan }}</p>
                     <p class="my-4 whitespace-pre-line break-words text-sm leading-6">{{ $report->description }}</p>
                     @if ($report->photo_path)<a href="{{ route('aduan.photo', $report) }}" target="_blank" rel="noopener" class="aduan-secondary mb-4">Lihat foto <x-icon name="arrow-up-right" /></a>@endif
+                    @if ($report->video_path)<a href="{{ route('aduan.video.staff', $report) }}" target="_blank" rel="noopener" class="aduan-secondary mb-4">Lihat video <x-icon name="arrow-up-right" /></a>@endif
                     <details class="border-t border-gray-100 pt-3">
                         <summary class="cursor-pointer py-2 text-sm font-medium text-brand-700">Riwayat dan tindak lanjut</summary>
                         <ol class="my-4 space-y-2 text-sm">

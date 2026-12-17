@@ -97,6 +97,17 @@ if (form) {
         updatePreview();
     };
     photo.onchange = updatePreview;
+
+    // Quick size check for the optional video; the server re-checks type, size and duration.
+    const video = form.elements.video;
+    if (video) {
+        video.onchange = () => {
+            if (video.files[0]?.size > 25 * 1024 * 1024) {
+                video.value = '';
+                feedback('Ukuran video maksimal 25 MB.');
+            }
+        };
+    }
     form.querySelector('[data-remove]').onclick = () => {
         photo.value = '';
         updatePreview();

@@ -64,7 +64,7 @@ it('shows the ringkasan page', function () {
     Post::factory()->create(['status' => PostStatus::Selesai, 'kecamatan' => 'Puger', 'urgency' => Urgency::Saran]);
     $this->artisan('pipeline:cluster');
 
-    $this->get('/')->assertRedirect('/ringkasan');
+    $this->get('/')->assertOk();
     $this->get('/ringkasan')->assertOk()
         ->assertSeeInOrder(['Laporan warga', '7', '6 berlokasi · 1 tanpa lokasi'])
         ->assertSeeInOrder(['Laporan mendesak', '2'])

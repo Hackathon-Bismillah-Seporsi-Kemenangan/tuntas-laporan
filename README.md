@@ -290,7 +290,7 @@ config/jember.php       # 31 kecamatan, 14 OPD, ambang video ramai, batas Perbar
 resources/prompts/      # Prompt klasifikasi AI
 ```
 
-Dokumen rinci: [Arsitektur](docs/ARCHITECTURE.md) · [PRD](docs/PRD.md) · [Crawler](docs/CRAWLER.md) · [Docker dan deploy](README-DOCKER.md)
+Dokumen rinci: [Arsitektur](docs/ARCHITECTURE.md) · [Aduan Warga](docs/ADUAN-WARGA.md) · [PRD](docs/PRD.md) · [Crawler](docs/CRAWLER.md) · [Docker dan deploy](README-DOCKER.md)
 
 </details>
 

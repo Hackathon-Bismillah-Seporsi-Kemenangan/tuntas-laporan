@@ -7,13 +7,13 @@
                     <span class="grid size-9 place-items-center rounded-xl bg-brand-600 text-white"><x-icon name="logo" class="size-5" /></span>
                     Tuntas Laporan
                 </a>
-                <a href="{{ auth()->check() ? route('aduan.review') : route('login') }}" class="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-brand-700">{{ auth()->check() ? 'Ruang petugas' : 'Masuk petugas' }} <x-icon name="arrow-up-right" /></a>
+                <a href="{{ auth()->check() ? route('ringkasan.index') : route('login') }}" class="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-brand-700">{{ auth()->check() ? 'Buka dashboard' : 'Masuk petugas' }} <x-icon name="arrow-right" /></a>
             </div>
         </header>
         <main class="mx-auto max-w-xl px-5 py-6 sm:py-10">
             <nav aria-label="Layanan warga" class="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 text-sm font-medium">
                 @foreach (['aduan.create' => 'Buat aduan', 'aduan.track' => 'Lacak aduan'] as $route => $label)
-                    @php($active = request()->is($route === 'aduan.track' ? 'aduan/lacak' : 'aduan') || ($route === 'aduan.create' && request()->routeIs('aduan.receipt')))
+                    @php($active = request()->routeIs($route) || ($route === 'aduan.create' && request()->routeIs('aduan.receipt')))
                     <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif @class(['flex min-h-11 items-center justify-center gap-2 rounded-lg', 'bg-white text-brand-700 shadow-sm' => $active, 'text-gray-600' => !$active])>
                         <x-icon :name="$route === 'aduan.track' ? 'search' : 'message-circle'" /> {{ $label }}
                     </a>

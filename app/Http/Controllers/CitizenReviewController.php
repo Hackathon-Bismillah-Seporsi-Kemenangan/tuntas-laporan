@@ -103,4 +103,12 @@ class CitizenReviewController extends Controller
 
         return Storage::disk('local')->response($report->photo_path, basename($report->photo_path), ['Cache-Control' => 'private, no-store']);
     }
+
+    public function video(CitizenReport $report): StreamedResponse
+    {
+        // Same privacy rule as the photo: officers only, no caching.
+        abort_unless($report->video_path && Storage::disk('local')->exists($report->video_path), 404);
+
+        return Storage::disk('local')->response($report->video_path, basename($report->video_path), ['Cache-Control' => 'private, no-store']);
+    }
 }

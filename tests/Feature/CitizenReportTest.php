@@ -7,7 +7,9 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -20,7 +22,8 @@ beforeEach(function () {
 it('accepts a citizen report once and tracks staff updates with its private code', function () {
     Mail::fake();
     $this->sample['email'] = 'warga@example.com';
-    $this->get('/aduan')->assertOk()->assertSee('Patokan lokasi');
+    $this->get('/aduan')->assertRedirect('/');
+    $this->get('/')->assertOk()->assertSee('Patokan lokasi');
     $this->sample['description'] .= ' @warga';
     $this->post('/aduan', $this->sample)->assertRedirect('/aduan/diterima');
     $code = session('complaint_receipt');
@@ -94,4 +97,60 @@ it('rejects an invalid district, email and non-image attachment', function () {
     $this->postJson('/aduan', [...$this->sample, 'kecamatan' => 'Tidak terdaftar', 'email' => 'bukan-email', 'photo' => UploadedFile::fake()->create('catatan.txt')])
         ->assertUnprocessable()->assertJsonValidationErrors(['kecamatan', 'email', 'photo']);
     $this->assertDatabaseEmpty('citizen_reports');
+});
+
+it('rejects a non-video or oversized video attachment', function () {
+    $this->postJson('/aduan', [...$this->sample, 'video' => UploadedFile::fake()->create('catatan.txt')])
+        ->assertUnprocessable()->assertJsonValidationErrors(['video']);
+    $this->postJson('/aduan', [...$this->sample, 'video' => UploadedFile::fake()->create('klip.mp4', 26000)])
+        ->assertUnprocessable()->assertJsonValidationErrors(['video']);
+    $this->assertDatabaseEmpty('citizen_reports');
+});
+
+it('streams the video only to staff or through a signed citizen link', function () {
+    Storage::fake('local');
+    Storage::disk('local')->put('aduan/contoh.mp4', 'video-bytes');
+    $report = CitizenReport::create([
+        'code_hash' => hash('sha256', 'ABCDEFGHIJKLMNOPQRST'),
+        'kecamatan' => 'Ambulu',
+        'landmark' => 'Pasar Ambulu',
+        'description' => 'Jalan rusak di depan pasar.',
+        'status' => 'diterima',
+        'video_path' => 'aduan/contoh.mp4',
+    ]);
+
+    // Without the tracking code there is no signed URL, so the citizen route refuses the request.
+    $this->get(route('aduan.video', $report))->assertForbidden();
+    $this->get(URL::temporarySignedRoute('aduan.video', now()->addMinutes(5), ['report' => $report]))
+        ->assertOk()->assertStreamed();
+
+    $this->get(route('aduan.video.staff', $report))->assertRedirect('/login');
+    $this->actingAs(User::factory()->create())->get(route('aduan.video.staff', $report))
+        ->assertOk()->assertStreamed();
+});
+
+it('compresses an uploaded video with ffmpeg', function () {
+    try {
+        $ffmpeg = Process::run(['ffmpeg', '-version'])->successful();
+    } catch (Throwable) {
+        $ffmpeg = false;
+    }
+    if (! $ffmpeg) {
+        $this->markTestSkipped('ffmpeg tidak tersedia di environment ini.');
+    }
+
+    $source = tempnam(sys_get_temp_dir(), 'uji-video-').'.mp4';
+    Process::run(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=320x240:d=1', '-pix_fmt', 'yuv420p', $source])->throw();
+    Storage::fake('local');
+
+    try {
+        $this->post('/aduan', [...$this->sample, 'video' => new UploadedFile($source, 'klip.mp4', 'video/mp4', null, true)])
+            ->assertSessionHasNoErrors();
+    } finally {
+        @unlink($source);
+    }
+
+    $report = CitizenReport::sole();
+    expect($report->video_path)->toEndWith('.mp4');
+    Storage::disk('local')->assertExists($report->video_path);
 });

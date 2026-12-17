@@ -11,14 +11,17 @@ use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\RingkasanController;
 use Illuminate\Support\Facades\Route;
 
-// Root is public: citizens land on the complaint form, signed-in staff on the dashboard.
-Route::get('/', fn () => redirect()->route(auth()->check() ? 'ringkasan.index' : 'aduan.create'));
+// One URL for citizens: the complaint form lives on the home page.
+Route::get('/', [CitizenReportController::class, 'create'])->name('aduan.create');
 
-Route::get('/aduan', [CitizenReportController::class, 'create'])->name('aduan.create');
+// Old /aduan links keep working, but only GET may redirect: POST /aduan still submits the form.
+Route::get('/aduan', fn () => redirect('/'));
 Route::post('/aduan', [CitizenReportController::class, 'store'])->middleware('throttle:8,1')->name('aduan.store');
 Route::get('/aduan/diterima', [CitizenReportController::class, 'receipt'])->name('aduan.receipt');
 Route::get('/aduan/lacak', [CitizenReportController::class, 'track'])->name('aduan.track');
 Route::post('/aduan/lacak', [CitizenReportController::class, 'track'])->middleware('throttle:20,1');
+// Signed URL: only the browser that entered the right tracking code can stream the video.
+Route::get('/aduan/{report}/video', [CitizenReportController::class, 'video'])->middleware('signed')->name('aduan.video');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
@@ -33,6 +36,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/tinjauan/aduan', [CitizenReviewController::class, 'index'])->name('aduan.review');
     Route::patch('/tinjauan/aduan/{report}', [CitizenReviewController::class, 'update'])->name('aduan.update');
     Route::get('/tinjauan/aduan/{report}/foto', [CitizenReviewController::class, 'photo'])->name('aduan.photo');
+    Route::get('/tinjauan/aduan/{report}/video', [CitizenReviewController::class, 'video'])->name('aduan.video.staff');
     Route::patch('/tinjauan/{post}', [ReviewController::class, 'update'])->name('review.update');
     Route::get('/tinjauan/{post}/sumber', [ReviewController::class, 'source'])->name('review.source');
     Route::patch('/tinjauan/{post}/buka-ulang', [ReviewController::class, 'reopen'])->name('review.reopen');

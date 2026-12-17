@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Mail\CitizenReportReceived;
 use App\Models\CitizenReport;
 use App\Services\ComplaintPhoto;
+use App\Services\ComplaintVideo;
 use App\Services\Privacy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -13,8 +14,10 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class CitizenReportController extends Controller
@@ -37,28 +40,33 @@ class CitizenReportController extends Controller
             'description' => ['required', 'string', 'min:10', 'max:2000'],
             'email' => ['nullable', 'email', 'max:255'],
             'photo' => ['nullable', 'bail', 'file', 'max:6144', 'mimes:jpeg,png', 'dimensions:max_width=5500,max_height=5500'],
+            'video' => ['nullable', 'bail', 'file', 'max:25600', 'mimetypes:video/mp4,video/quicktime,video/3gpp,video/webm,video/x-matroska'],
         ], [
             'kecamatan.*' => 'Pilih kecamatan di Kabupaten Jember.',
             'landmark.*' => 'Tulis patokan lokasi, maksimal 200 karakter.',
             'description.*' => 'Jelaskan kejadian dalam 10–2.000 karakter.',
             'email.*' => 'Tulis alamat email yang valid, atau kosongkan.',
             'photo.*' => 'Pilih JPG atau PNG hingga 6 MB dan maksimal 5.500 piksel per sisi.',
+            'video.*' => 'Pilih video MP4, MOV, 3GP, atau WebM maksimal 25 MB.',
             'submission.*' => 'Muat ulang formulir lalu coba kembali.',
         ]);
         // A retry from this form and session always returns the same private receipt.
         // HMAC (not a plain hash) so the code cannot be guessed without the app key.
         $digest = hash_hmac('sha256', $request->session()->token().'|'.$data['submission'], config('app.key'));
         $code = strtoupper(substr($digest, 0, 20));
+        // Compress before the transaction: ffmpeg can take a while and must not hold a DB lock.
+        $videoPath = $request->hasFile('video') ? ComplaintVideo::store($request->file('video')) : null;
         $photoPath = null;
         $report = null;
         try {
-            DB::transaction(function () use ($code, $data, $request, &$photoPath, &$report) {
+            DB::transaction(function () use ($code, $data, $request, $videoPath, &$photoPath, &$report) {
                 // createOrFirst makes concurrent retries idempotent: the same code never creates a second report.
                 $report = CitizenReport::createOrFirst(['code_hash' => hash('sha256', $code)], [
                     'kecamatan' => $data['kecamatan'],
                     'landmark' => Privacy::mask($data['landmark']),
                     'description' => Privacy::mask($data['description']),
                     'email' => $data['email'] ?? null,
+                    'video_path' => $videoPath,
                     'status' => 'diterima',
                 ]);
                 // Photo and the first timeline entry only exist for a genuinely new report.
@@ -71,11 +79,18 @@ class CitizenReportController extends Controller
                 }
             });
         } catch (Throwable $error) {
-            // The transaction rolled back, so remove the photo that was already written to disk.
+            // The transaction rolled back, so remove the media that was already written to disk.
             if ($photoPath) {
                 Storage::disk('local')->delete($photoPath);
             }
+            if ($videoPath) {
+                Storage::disk('local')->delete($videoPath);
+            }
             throw $error;
+        }
+        // A retry reuses the existing report, so drop the freshly compressed duplicate video.
+        if ($videoPath && ! $report->wasRecentlyCreated) {
+            Storage::disk('local')->delete($videoPath);
         }
         $request->session()->put('complaint_receipt', $code);
 
@@ -119,6 +134,19 @@ class CitizenReportController extends Controller
             }
         }
 
-        return response()->view('aduan.track', compact('report', 'searched'))->header('Cache-Control', 'no-store, private');
+        // A signed, short-lived URL lets the browser stream the private video with the code in hand.
+        $videoUrl = $report?->video_path
+            ? URL::temporarySignedRoute('aduan.video', now()->addMinutes(30), ['report' => $report])
+            : null;
+
+        return response()->view('aduan.track', compact('report', 'searched', 'videoUrl'))->header('Cache-Control', 'no-store, private');
+    }
+
+    public function video(CitizenReport $report): StreamedResponse
+    {
+        // Signature is checked by the route middleware; the file stays on the private disk.
+        abort_unless($report->video_path && Storage::disk('local')->exists($report->video_path), 404);
+
+        return Storage::disk('local')->response($report->video_path, basename($report->video_path), ['Cache-Control' => 'private, no-store']);
     }
 }
