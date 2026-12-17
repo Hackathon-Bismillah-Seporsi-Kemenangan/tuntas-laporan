@@ -33,7 +33,7 @@ File utama:
 
 1. Warga membuka `/`, mengisi lokasi (peta/GPS/manual), penjelasan, email opsional, dan media opsional (foto/video).
 2. `POST /aduan` memvalidasi: `submission` (UUID dari form), `kecamatan` (harus dari daftar resmi), `landmark` ≤200, `description` 10–2.000, `email` opsional, `photo` JPG/PNG ≤6 MB ≤5.500 px, `video` MP4/MOV/3GP/WebM ≤25 MB.
-3. **Kode pelacakan** = 20 karakter hex dari `HMAC-SHA256(token sesi + submission UUID, APP_KEY)`, sehingga retry dari form dan sesi yang sama menghasilkan kode yang sama, tetapi tidak bisa ditebak tanpa kunci aplikasi.
+3. **Kode pelacakan** = `TTTT-BBHH-XXXX`: tanggal masuk (WIB) + 4 karakter dari `HMAC-SHA256(token sesi + submission UUID, APP_KEY)` (tanpa `0 O 1 I`). Retry dari form dan sesi yang sama menghasilkan kode yang sama; kalau 4 karakter itu sudah dipakai aduan lain, diambil 4 karakter berikutnya dari HMAC yang sama. Kode lama 20 karakter hex tetap bisa dilacak.
 4. `CitizenReport::firstOrCreate` berdasarkan `code_hash = SHA-256(kode)` membuat penyimpanan **idempoten**: satu kode tidak pernah menjadi dua aduan.
 5. Foto dan video disimpan di disk privat `local` (`storage/app/private/aduan/`). Video dikompres **sebelum** transaksi DB agar proses ffmpeg tidak menahan lock; media dihapus lagi bila transaksi gagal atau bila retry menemukan aduan yang sudah ada.
 6. Kode disimpan di sesi, lalu warga diarahkan ke `/aduan/diterima` (atau menerima JSON `receipt` dari `fetch()`).

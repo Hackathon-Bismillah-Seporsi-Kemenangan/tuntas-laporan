@@ -28,26 +28,49 @@
     --color-brand-700: #ae3118;
 }
 
-.map-marker-group {
-    display: flex;
-}
-
-.map-marker-group .map-marker + .map-marker {
-    margin-left: -6px;
-}
-
-.map-marker {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
+.map-dot {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
     border-radius: 9999px;
     border: 2px solid white;
     color: white;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+
+.complaint-pin {
+    position: relative;
+    display: block;
+    width: 22px;
+    height: 22px;
+    margin: 1px;
+    border-radius: 50% 50% 50% 0;
+    background: var(--color-slate-800);
+    border: 2px solid white;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+    transform: rotate(-45deg);
+}
+
+.complaint-pin::after {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border-radius: 9999px;
+    background: white;
+}
+
+.legend-pin {
+    width: 12px;
+    height: 12px;
+    margin: 0 1px;
+    border-width: 1.5px;
+}
+
+.legend-pin::after {
+    inset: 2.5px;
 }
 
 .report-popup .leaflet-popup-content-wrapper {
@@ -80,7 +103,64 @@
     display: none;
 }
 
+/* Leaflet's own link color and 17px paragraph margins are unlayered and would beat our Tailwind classes. */
+.report-popup a.aduan-secondary {
+    color: var(--color-brand-700);
+}
+
+.report-popup .leaflet-popup-content p {
+    margin: revert-layer;
+}
+
+/* The drilled-in kecamatan: a crisp brand edge with a thin white halo against the dimmed surroundings. */
+/* Chrome rings a clicked SVG shape with its bounding box; keep the ring for keyboard focus only. */
+.leaflet-container path.leaflet-interactive:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.leaflet-container path.kecamatan-focus {
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 2px rgb(255 255 255 / 0.95));
+}
+
+/* Kecamatan shapes. The hovered (Kepadatan) or located (form aduan) one lifts: thicker edge, warm glow. */
+.leaflet-container path.kecamatan {
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    transition: stroke-width 180ms ease-out, stroke-opacity 180ms ease-out, fill-opacity 180ms ease-out, filter 180ms ease-out;
+}
+
+.leaflet-container path.kecamatan.is-active {
+    stroke: var(--color-brand-700);
+    stroke-width: 2.5px;
+    stroke-opacity: 1;
+    filter: drop-shadow(0 0 6px rgb(229 85 47 / 0.55));
+}
+
+/* Outside "Kepadatan" the fill carries no data, so the active shape gets only a faint brand tint. */
+.leaflet-container path.kecamatan.is-active:not(.kecamatan--density) {
+    fill: var(--color-brand-500);
+    fill-opacity: 0.05;
+}
+
+/* In "Kepadatan" the fill is the report count: keep its color, only make it fuller. */
+/* Density fills thin out as you zoom in (set from the map's zoom), so streets show through up close. */
+.leaflet-container path.kecamatan--density {
+    fill-opacity: var(--density-fill, 0.72);
+}
+
+.leaflet-container path.kecamatan--density.is-active {
+    fill-opacity: calc(var(--density-fill, 0.72) + 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .leaflet-container path.kecamatan {
+        transition: none;
+    }
+}
+
 /* "Kepadatan" mode: grey base map so the choropleth colors stay clean. */
 .map-muted .leaflet-tile-pane {
-    filter: grayscale(1) contrast(0.7) brightness(1.12);
+    /* The base map is already grey; only drop leftover color (water), keeping road contrast. */
+    filter: grayscale(1);
 }

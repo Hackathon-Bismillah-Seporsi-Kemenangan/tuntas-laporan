@@ -74,7 +74,7 @@ Konteks lokal Jember yang relevan:
 ### F4. Kanal Aduan Warga Langsung (`/aduan`, `/aduan/lacak`, `/tinjauan/aduan`)
 - Formulir publik tanpa akun dengan peta interaktif Leaflet, geolokasi perangkat, pembacaan EXIF GPS foto di browser, dan pengisian manual.
 - Idempoten per `submission` UUID, rate-limited, PII-masked, dan foto di-re-encode tanpa EXIF melalui GD (`ComplaintPhoto`).
-- Warga memperoleh kode pelacakan 20 karakter (`XXXX-XXXX-XXXX-XXXX-XXXX`) dan opsional email notifikasi saat diterima & selesai.
+- Warga memperoleh kode pelacakan `TTTT-BBHH-XXXX` (tanggal masuk + 4 karakter acak, mis. `2026-1217-K7QX`) dan opsional email notifikasi saat diterima & selesai.
 - Petugas meninjau aduan web di `/tinjauan/aduan` (dengan filter status `diterima` → `ditinjau` → `ditangani` → `selesai`), mengisi kategori/OPD/isu terkait, serta menulis pesan progres untuk pelapor.
 
 ### F5. Dashboard & Pembaruan Latar Belakang

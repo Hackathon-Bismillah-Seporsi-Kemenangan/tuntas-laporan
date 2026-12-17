@@ -92,7 +92,7 @@
                             <p class="mt-2 flex items-center gap-1.5 text-xs text-gray-600">
                                 <x-icon name="map-pin" class="size-3.5" />
                                 @if ($post->kecamatan)
-                                    {{ $post->kecamatan }} · {{ $post->desa ? 'Desa '.$post->desa : 'tingkat kecamatan' }}
+                                    {{ $post->kecamatan }} · {{ $post->desa ? 'Desa '.$post->desa : ($post->latitude !== null ? 'titik lokasi' : 'tingkat kecamatan') }}
                                 @else
                                     Lokasi tidak diketahui
                                 @endif
@@ -131,10 +131,10 @@
             {{-- Map --}}
             <section class="relative min-h-[480px] flex-1 bg-gray-100 lg:min-h-0">
                 <div id="map" class="absolute inset-0 z-0"
-                    data-markers='@json($markers)'
-                    data-boundaries-url="{{ asset('geo/jember-kecamatan.geojson') }}"
+                    data-markers='@json($markers)' data-points='@json($points)' data-complaints='@json($complaints)'
+                    data-boundaries-url="{{ asset('geo/jember-kecamatan.geojson') }}" data-outline-url="{{ asset('geo/jember-batas.geojson') }}" data-focus="{{ $filters['kecamatan'] ?? '' }}"
                     data-kecamatan='@json($kecamatanCoordinates)'
-                    @if ($selected?->kecamatan) data-selected='@json(['latlng' => $kecamatanCoordinates[$selected->kecamatan]])' @endif></div>
+                    @if ($selectedPoint) data-selected='@json($selectedPoint)' @endif></div>
 
                 @if ($withoutLocation)
                     <p class="absolute top-5 left-5 z-[400] flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-sm">
@@ -154,7 +154,9 @@
                             <li class="flex items-center gap-2"><span class="size-2 rounded-full" style="background: {{ $urgency->hex() }}"></span> {{ $urgency->value }} {{ $urgency->label() }}</li>
                         @endforeach
                     </ul>
-                    <p class="mt-2 max-w-36 text-[11px] text-gray-500">Angka = jumlah laporan per tingkat urgensi di tiap kecamatan.</p>
+                    <p class="mt-2 max-w-36 text-[11px] text-gray-500">Satu titik = satu laporan media sosial; angka = tingkat urgensinya.</p>
+                    <p class="mt-3 flex items-center gap-2 border-t border-gray-100 pt-3 text-sm"><span class="complaint-pin legend-pin" aria-hidden="true"></span> Aduan warga</p>
+                    <p class="mt-1 max-w-36 text-[11px] text-gray-500">Titik persis dari form aduan.</p>
                 </div>
 
                 <x-density-legend />

@@ -133,15 +133,22 @@ it('shows the detail panel without exposing the source url', function () {
         ->assertDontSee('@warga');
 });
 
-it('shows the AI classification confidence and content authenticity', function () {
-    $post = Post::factory()->create(['confidence' => 0.9, 'authenticity' => 0.25]);
-    $unscored = Post::factory()->create(['confidence' => 0.8, 'authenticity' => null]);
+it('shows one validation score: the weaker of AI confidence and content authenticity', function () {
+    $doubtful = Post::factory()->create(['confidence' => 0.9, 'authenticity' => 0.25]);
+    $unchecked = Post::factory()->create(['confidence' => 0.8, 'authenticity' => null]);
+    $unscored = Post::factory()->create(['confidence' => null, 'authenticity' => null]);
 
-    $this->get("/laporan?laporan={$post->id}")
-        ->assertSeeInOrder(['Keyakinan klasifikasi AI', '90%', 'Keaslian konten', '25%', 'Diragukan, kemungkinan hoaks']);
-    $this->get("/laporan?laporan={$unscored->id}")
-        ->assertSee('Keyakinan klasifikasi AI')
+    expect($doubtful->validationScore())->toBe(0.25)
+        ->and($unchecked->validationScore())->toBe(0.8)
+        ->and($unscored->validationScore())->toBeNull();
+
+    $this->get("/laporan?laporan={$doubtful->id}")
+        ->assertSeeInOrder(['Skor validasi', '25%', 'Diragukan'])
         ->assertDontSee('Keaslian konten');
+    $this->get("/laporan?laporan={$unchecked->id}")
+        ->assertSeeInOrder(['Skor validasi', '80%', 'Layak ditindaklanjuti']);
+    $this->get("/laporan?laporan={$unscored->id}")
+        ->assertDontSee('Skor validasi');
 });
 
 it('shows views, likes and shares of the source post', function () {
@@ -200,4 +207,30 @@ it('shows all reports with the all-time period', function () {
     Post::factory()->create(['title' => 'Laporan tahun lalu', 'posted_at' => now()->subYear()]);
 
     $this->get('/laporan?hari=0')->assertSee('Laporan tahun lalu');
+});
+
+it('gives the map one point per report, at its own location when it has one', function () {
+    $located = Post::factory()->create(['kecamatan' => 'Patrang', 'latitude' => -8.14321, 'longitude' => 113.70123, 'location_precision' => 'titik', 'confidence' => 0.9, 'authenticity' => 0.6]);
+    $nearby = Post::factory()->create(['kecamatan' => 'Patrang', 'latitude' => null, 'longitude' => null]);
+    Post::factory()->withoutLocation()->create();
+
+    $points = Post::mapPoints(Post::approved())->keyBy('id');
+
+    expect($points)->toHaveCount(2)
+        ->and($points[$located->id]['latlng'])->toBe([-8.14321, 113.70123])
+        ->and($points[$located->id]['precision'])->toBe('Titik lokasi dari data laporan')
+        ->and($points[$located->id]['score'])->toBe(60)
+        ->and($points[$nearby->id]['latlng'])->toBeNull()
+        ->and($points[$nearby->id]['precision'])->toBe('Lokasi perkiraan (tingkat kecamatan)');
+
+    $this->actingAs(User::factory()->create())->get('/peta?hari=0')->assertOk()->assertSee('data-points', false);
+});
+
+it('focuses the map on the open report, at its own point when it has one', function () {
+    $post = Post::factory()->create(['kecamatan' => 'Patrang', 'latitude' => -8.14321, 'longitude' => 113.70123]);
+
+    $this->actingAs(User::factory()->create())->get("/laporan?hari=0&laporan={$post->id}")
+        ->assertOk()
+        ->assertViewHas('selectedPoint', ['latlng' => [-8.14321, 113.70123], 'kecamatan' => 'Patrang', 'exact' => true])
+        ->assertSee('data-selected=', false);
 });

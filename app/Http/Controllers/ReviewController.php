@@ -67,6 +67,9 @@ class ReviewController extends Controller
                 }
                 if (array_key_exists('kecamatan', $changes) && $changes['kecamatan'] !== $candidate->kecamatan) {
                     $changes['desa'] = null;
+                    // The old point belongs to the old kecamatan.
+                    $changes['latitude'] = null;
+                    $changes['longitude'] = null;
                     $changes['location_precision'] = $changes['kecamatan'] ? 'kecamatan' : null;
                 }
             }

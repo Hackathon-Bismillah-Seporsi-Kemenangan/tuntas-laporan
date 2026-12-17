@@ -22,12 +22,17 @@ class CitizenReviewController extends Controller
 {
     public function index(Request $request): View
     {
-        $filters = $request->validate(['status' => ['nullable', Rule::in(CitizenReport::STATUSES)]]);
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::in(CitizenReport::STATUSES)],
+            // One complaint, opened from its pin on the staff map.
+            'aduan' => ['nullable', 'integer'],
+        ]);
         $activeStatus = $filters['status'] ?? null;
 
         return view('aduan.review', [
             'reports' => CitizenReport::with('updates')
                 ->when($activeStatus, fn ($query, string $status) => $query->where('status', $status))
+                ->when($filters['aduan'] ?? null, fn ($query, int $id) => $query->whereKey($id))
                 ->latest('id')
                 ->paginate(10)
                 ->withQueryString(),

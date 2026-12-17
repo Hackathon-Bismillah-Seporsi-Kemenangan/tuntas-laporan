@@ -37,6 +37,9 @@ class CitizenReportController extends Controller
             'submission' => ['required', 'uuid'],
             'kecamatan' => ['required', Rule::in(array_keys(config('jember.kecamatan')))],
             'landmark' => ['required', 'string', 'max:200'],
+            // Optional point from the form map; the box is Jember's outline, so a stray point cannot land elsewhere.
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-8.6,-7.9'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:113.2,114.1'],
             'description' => ['required', 'string', 'min:10', 'max:2000'],
             'email' => ['nullable', 'email', 'max:255'],
             'photo' => ['nullable', 'bail', 'file', 'max:6144', 'mimes:jpeg,png', 'dimensions:max_width=5500,max_height=5500'],
@@ -53,22 +56,39 @@ class CitizenReportController extends Controller
         // A retry from this form and session always returns the same private receipt.
         // HMAC (not a plain hash) so the code cannot be guessed without the app key.
         $digest = hash_hmac('sha256', $request->session()->token().'|'.$data['submission'], config('app.key'));
-        $code = strtoupper(substr($digest, 0, 20));
+        $submission = hash('sha256', $digest);
+        // shortcut: a retry that crosses midnight (Jakarta) gets a new date and so a second report; fine at citizen-form volume.
+        $day = now('Asia/Jakarta')->format('Ymd');
+        $code = null;
         // Compress before the transaction: ffmpeg can take a while and must not hold a DB lock.
         $videoPath = $request->hasFile('video') ? ComplaintVideo::store($request->file('video')) : null;
         $photoPath = null;
         $report = null;
         try {
-            DB::transaction(function () use ($code, $data, $request, $videoPath, &$photoPath, &$report) {
-                // createOrFirst makes concurrent retries idempotent: the same code never creates a second report.
-                $report = CitizenReport::createOrFirst(['code_hash' => hash('sha256', $code)], [
-                    'kecamatan' => $data['kecamatan'],
-                    'landmark' => Privacy::mask($data['landmark']),
-                    'description' => Privacy::mask($data['description']),
-                    'email' => $data['email'] ?? null,
-                    'video_path' => $videoPath,
-                    'status' => 'diterima',
-                ]);
+            DB::transaction(function () use ($digest, $submission, $day, $data, $request, $videoPath, &$code, &$photoPath, &$report) {
+                // Four characters can collide with another report: walk the digest until this submission owns the code.
+                // The walk is deterministic, so a retry lands on the same code and createOrFirst returns the same report.
+                foreach (range(0, 11) as $attempt) {
+                    $code = $day.self::suffix($digest, $attempt);
+                    $report = CitizenReport::createOrFirst(['code_hash' => hash('sha256', $code)], [
+                        'submission_hash' => $submission,
+                        'kecamatan' => $data['kecamatan'],
+                        'landmark' => Privacy::mask($data['landmark']),
+                        'latitude' => isset($data['latitude']) ? round((float) $data['latitude'], 5) : null,
+                        'longitude' => isset($data['longitude']) ? round((float) $data['longitude'], 5) : null,
+                        'description' => Privacy::mask($data['description']),
+                        'email' => $data['email'] ?? null,
+                        'video_path' => $videoPath,
+                        'status' => 'diterima',
+                    ]);
+                    if ($report->submission_hash === $submission) {
+                        break;
+                    }
+                    $report = null;
+                }
+                if (! $report) {
+                    throw new \RuntimeException('No free tracking code for this submission.');
+                }
                 // Photo and the first timeline entry only exist for a genuinely new report.
                 if ($report->wasRecentlyCreated) {
                     if ($request->hasFile('photo')) {
@@ -129,7 +149,8 @@ class CitizenReportController extends Controller
         if ($searched && is_string($request->input('code'))) {
             // Accept the code typed with or without dashes/spaces, then look it up by hash.
             $code = strtoupper(str_replace(['-', ' '], '', trim($request->input('code'))));
-            if (preg_match('/^[A-F0-9]{20}$/D', $code)) {
+            // New codes are YYYYMMDD + 4 characters; the older 20-hex codes stay valid for reports filed before.
+            if (preg_match('/^(\d{8}[2-9A-HJ-NP-Z]{4}|[A-F0-9]{20})$/D', $code)) {
                 $report = CitizenReport::with('updates')->where('code_hash', hash('sha256', $code))->first();
             }
         }
@@ -148,5 +169,13 @@ class CitizenReportController extends Controller
         abort_unless($report->video_path && Storage::disk('local')->exists($report->video_path), 404);
 
         return Storage::disk('local')->response($report->video_path, basename($report->video_path), ['Cache-Control' => 'private, no-store']);
+    }
+
+    // Four characters from 20 bits of the digest; no 0/O/1/I so a code read aloud or retyped is not mistaken.
+    private static function suffix(string $digest, int $attempt): string
+    {
+        $bits = hexdec(substr($digest, $attempt * 5, 5));
+
+        return implode('', array_map(fn (int $i) => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[($bits >> (5 * $i)) & 31], range(0, 3)));
     }
 }

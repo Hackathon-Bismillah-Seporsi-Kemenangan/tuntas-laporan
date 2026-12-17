@@ -6,6 +6,7 @@ use App\Enums\Category;
 use App\Enums\PostStatus;
 use App\Enums\ReviewStatus;
 use App\Enums\Urgency;
+use App\Models\CitizenReport;
 use App\Models\Post;
 use App\Services\VideoTrend;
 use Illuminate\Database\Eloquent\Builder;
@@ -44,7 +45,15 @@ class LaporanController extends Controller
         return view('laporan.index', [
             'posts' => $posts,
             'markers' => $markers,
+            'points' => Post::mapPoints($query),
+            'complaints' => CitizenReport::mapPoints($filters),
             'selected' => $selected,
+            // Where the map focuses for the open report: its own point (zoomed in close) or its kecamatan center.
+            'selectedPoint' => $selected?->kecamatan ? [
+                'latlng' => $selected->latitude !== null ? [(float) $selected->latitude, (float) $selected->longitude] : config('jember.kecamatan')[$selected->kecamatan],
+                'kecamatan' => $selected->kecamatan,
+                'exact' => $selected->latitude !== null,
+            ] : null,
             'withoutLocation' => (clone $query)->whereNull('kecamatan')->count(),
             'lastUpdated' => Post::approved()->max('updated_at'),
             'filters' => $filters,

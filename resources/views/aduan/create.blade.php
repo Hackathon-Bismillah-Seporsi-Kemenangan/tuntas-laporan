@@ -39,7 +39,9 @@
 
         <div class="space-y-3">
             <h2 id="location-heading" class="text-[13px] text-gray-900">Di mana masalahnya? <span class="text-brand-700" aria-hidden="true">*</span></h2>
-            <section hidden id="complaint-location" data-boundaries="{{ asset('geo/jember-kecamatan.geojson') }}" aria-labelledby="location-heading" class="space-y-3">
+            <input type="hidden" name="latitude" value="{{ old('latitude') }}">
+            <input type="hidden" name="longitude" value="{{ old('longitude') }}">
+            <section hidden id="complaint-location" data-boundaries="{{ asset('geo/jember-kecamatan.geojson') }}" data-outline="{{ asset('geo/jember-batas.geojson') }}" aria-labelledby="location-heading" class="space-y-3">
                 <div data-map role="region" aria-label="Peta lokasi kejadian di Kabupaten Jember" class="relative isolate h-56 overflow-hidden rounded-lg border border-gray-200 bg-stone-100"></div>
                 <button type="button" data-locate class="aduan-secondary w-full disabled:opacity-60"><x-icon name="map-pin" /> Gunakan lokasi saya</button>
                 <p role="status" aria-live="polite" data-location-status class="text-xs leading-5 text-gray-500">Tekan Gunakan lokasi saya untuk membuka peta, atau isi alamat secara manual.</p>

@@ -41,12 +41,10 @@
         <p class="text-gray-600">Lokasi</p>
         @if ($post->kecamatan)
             <p class="mt-2 text-base">{{ $post->desa ? 'Desa '.$post->desa.', ' : 'Kecamatan ' }}{{ $post->kecamatan }}</p>
-            <p class="mt-2 flex items-center gap-1.5 text-xs text-brand-700"><x-icon name="map-pin" class="size-3.5" /> Lokasi perkiraan (tingkat {{ $post->location_precision }})</p>
-            <div class="mt-4 flex h-24 items-center justify-center rounded-lg bg-slate-100">
-                <span class="flex h-16 w-36 items-center justify-center rounded-full border-2 border-dashed border-brand-500 bg-brand-100/60">
-                    <span class="size-3 rounded-full border-2 border-white bg-red-600"></span>
-                </span>
-            </div>
+            <p class="mt-2 flex items-center gap-1.5 text-xs text-brand-700"><x-icon name="map-pin" class="size-3.5" /> {{ $post->latitude !== null ? 'Titik lokasi dari data laporan' : 'Lokasi perkiraan (tingkat '.$post->location_precision.')' }}</p>
+            <div data-mini-map role="img" aria-label="Peta Kecamatan {{ $post->kecamatan }}" class="mt-4 h-48 overflow-hidden rounded-lg border border-gray-200 bg-slate-100"
+                data-kecamatan="{{ $post->kecamatan }}" data-latlng='@json($post->latitude !== null ? [(float) $post->latitude, (float) $post->longitude] : (config('jember.kecamatan')[$post->kecamatan] ?? null))'
+                data-boundaries-url="{{ asset('geo/jember-kecamatan.geojson') }}" data-outline-url="{{ asset('geo/jember-batas.geojson') }}"></div>
         @else
             <p class="mt-2 text-base text-gray-500">Lokasi tidak diketahui</p>
         @endif
@@ -83,36 +81,24 @@
         @endif
     </section>
 
-    @if ($post->confidence !== null || $post->authenticity !== null)
+    @if (($score = $post->validationScore()) !== null)
+        @php
+            [$verdict, $text, $bar] = match (true) {
+                $score >= 0.7 => ['Layak ditindaklanjuti', 'text-green-700', 'bg-green-600'],
+                $score >= 0.4 => ['Perlu dicek', 'text-amber-700', 'bg-amber-500'],
+                default => ['Diragukan', 'text-red-700', 'bg-red-600'],
+            };
+        @endphp
         <section class="mt-6 rounded-lg bg-brand-50 p-4 text-sm">
-            @if ($post->confidence !== null)
-                <div class="flex items-center justify-between">
-                    <p class="text-xs text-gray-600">Keyakinan klasifikasi AI</p>
-                    <p class="text-lg text-brand-700">{{ round($post->confidence * 100) }}%</p>
-                </div>
-                <div class="mt-3 h-1 rounded-full bg-brand-100">
-                    <div class="h-1 rounded-full bg-brand-600" style="width: {{ round($post->confidence * 100) }}%"></div>
-                </div>
-            @endif
-
-            @if ($post->authenticity !== null)
-                @php
-                    [$verdict, $text, $bar] = match (true) {
-                        $post->authenticity >= 0.7 => ['Kemungkinan asli', 'text-green-700', 'bg-green-600'],
-                        $post->authenticity >= 0.4 => ['Perlu dicek', 'text-amber-700', 'bg-amber-500'],
-                        default => ['Diragukan, kemungkinan hoaks', 'text-red-700', 'bg-red-600'],
-                    };
-                @endphp
-                <div class="mt-4 flex items-center justify-between">
-                    <p class="text-xs text-gray-600">Keaslian konten</p>
-                    <p class="text-lg {{ $text }}">{{ round($post->authenticity * 100) }}%</p>
-                </div>
-                <div class="mt-3 h-1 rounded-full bg-gray-200">
-                    <div class="h-1 rounded-full {{ $bar }}" style="width: {{ round($post->authenticity * 100) }}%"></div>
-                </div>
-                <p class="mt-2 text-xs font-medium {{ $text }}">{{ $verdict }}</p>
-                <p class="mt-1 text-xs text-gray-500">Perkiraan AI dari isi teks, bukan cek fakta.</p>
-            @endif
+            <div class="flex items-center justify-between">
+                <p class="text-xs text-gray-600">Skor validasi</p>
+                <p class="text-lg {{ $text }}">{{ round($score * 100) }}%</p>
+            </div>
+            <div class="mt-3 h-1 rounded-full bg-gray-200">
+                <div class="h-1 rounded-full {{ $bar }}" style="width: {{ round($score * 100) }}%"></div>
+            </div>
+            <p class="mt-2 text-xs font-medium {{ $text }}">{{ $verdict }}</p>
+            <p class="mt-1 text-xs text-gray-500">Nilai terendah dari keyakinan klasifikasi dan keaslian konten. Perkiraan AI dari isi teks, bukan cek fakta.</p>
 
             <p class="mt-4 text-gray-400" title="Segera hadir">Koreksi klasifikasi →</p>
         </section>

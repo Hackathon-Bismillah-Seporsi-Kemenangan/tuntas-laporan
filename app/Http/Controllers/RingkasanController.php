@@ -45,6 +45,7 @@ class RingkasanController extends Controller
             'topCategory' => $topCategory?->category,
             'volume' => $volume,
             'markers' => Post::kecamatanMarkers(clone $posts),
+            'points' => Post::mapPoints(clone $posts),
             'lastUpdated' => $lastUpdated ? Carbon::parse($lastUpdated) : null,
         ]);
     }

@@ -21,5 +21,7 @@ class DatabaseSeeder extends Seeder
             'email' => 'admin@jemberkab.go.id',
             'password' => bcrypt('jemberkab'),
         ]);
+
+        $this->call([DemoSeeder::class, CitizenReportSeeder::class]);
     }
 }

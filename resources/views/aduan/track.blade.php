@@ -4,7 +4,7 @@
     <form method="POST" action="{{ route('aduan.track') }}" class="mt-6">
         @csrf
         <label class="block text-sm font-medium">Kode pelacakan
-            <input name="code" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" class="aduan-field font-mono">
+            <input name="code" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="{{ now('Asia/Jakarta')->format('Y-md') }}-XXXX" class="aduan-field font-mono">
         </label>
         <button class="aduan-primary mt-4 w-full"><x-icon name="search" /> Cek status</button>
     </form>

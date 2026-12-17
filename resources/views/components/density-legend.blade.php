@@ -20,5 +20,5 @@
             </div>
         @endforeach
     </div>
-    <p class="mt-3 text-[11px] text-gray-500">Klik kecamatan untuk memfilter laporan.</p>
+    <p class="mt-3 text-[11px] text-gray-500">Klik kecamatan untuk memperbesar wilayahnya.</p>
 </div>

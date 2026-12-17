@@ -129,7 +129,7 @@
             <section class="flex flex-col rounded-xl bg-gray-50 p-6">
                 <h2 class="text-lg font-semibold">Sebaran per kecamatan</h2>
                 <div class="relative mt-4 min-h-64 flex-1 overflow-hidden rounded-lg">
-                    <div id="map" class="absolute inset-0 z-0" data-markers='@json($markers)' data-kecamatan='@json(config('jember.kecamatan'))'
+                    <div id="map" class="absolute inset-0 z-0" data-markers='@json($markers)' data-points='@json($points)' data-detail-url="{{ route('laporan.index') }}" data-kecamatan='@json(config('jember.kecamatan'))'
                         data-click-url="{{ route('peta.index', ['hari' => $days]) }}"></div>
                 </div>
                 <a href="{{ route('peta.index', ['hari' => $days]) }}" class="mt-4 inline-flex items-center gap-1 text-sm text-brand-700 hover:underline">Buka peta lengkap <x-icon name="arrow-right" class="size-3.5" /></a>

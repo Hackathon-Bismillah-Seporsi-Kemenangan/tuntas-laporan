@@ -81,6 +81,17 @@ class Post extends Model
     }
 
     /**
+     * One 0–1 score for how far to trust the report: the weaker of the AI's classification confidence and its
+     * content authenticity estimate, so a likely hoax is never averaged up by a confident classification.
+     */
+    public function validationScore(): ?float
+    {
+        $scores = array_filter([$this->confidence, $this->authenticity], fn (?float $score) => $score !== null);
+
+        return $scores ? min($scores) : null;
+    }
+
+    /**
      * Like count in Indonesian short form, e.g. 1,2 rb.
      */
     public function countLabel(string $metric): ?string
@@ -137,6 +148,38 @@ class Post extends Model
                 ],
             ])
             ->values();
+    }
+
+    /**
+     * One map point per report, each with its own urgency and validation score. `latlng` is the report's own point,
+     * or null when only its kecamatan is known (the map then places it close around the kecamatan center).
+     *
+     * @param  Builder<Post>  $query
+     * @return Collection<int, array<string, mixed>>
+     */
+    public static function mapPoints(Builder $query): Collection
+    {
+        // shortcut: at most 1000 points, most urgent first; past that the map needs server-side tiling or clustering.
+        return (clone $query)
+            ->whereNotNull('kecamatan')
+            ->orderByDesc('urgency')->orderByDesc('posted_at')
+            ->limit(1000)
+            ->get(['id', 'title', 'category', 'urgency', 'kecamatan', 'desa', 'latitude', 'longitude', 'location_precision', 'platform', 'posted_at', 'confidence', 'authenticity'])
+            ->map(fn (Post $post) => [
+                'id' => $post->id,
+                'kecamatan' => $post->kecamatan,
+                'latlng' => $post->latitude !== null ? [(float) $post->latitude, (float) $post->longitude] : null,
+                'level' => $post->urgency->value,
+                'color' => $post->urgency->hex(),
+                'title' => $post->title,
+                'category' => $post->category->label(),
+                'urgency' => $post->urgency->value.' '.$post->urgency->label(),
+                'place' => $post->kecamatan.($post->desa ? ' · Desa '.$post->desa : ''),
+                'precision' => $post->latitude !== null ? 'Titik lokasi dari data laporan' : "Lokasi perkiraan (tingkat {$post->location_precision})",
+                'score' => ($score = $post->validationScore()) !== null ? (int) round($score * 100) : null,
+                'platform' => config('jember.platforms')[$post->platform] ?? $post->platform,
+                'ago' => $post->posted_at->diffForHumans(),
+            ]);
     }
 
     /**

@@ -27,6 +27,7 @@ it('accepts a citizen report once and tracks staff updates with its private code
     $this->sample['description'] .= ' @warga';
     $this->post('/aduan', $this->sample)->assertRedirect('/aduan/diterima');
     $code = session('complaint_receipt');
+    expect(implode('-', str_split($code, 4)))->toMatch('/^'.now('Asia/Jakarta')->format('Y-md').'-[2-9A-HJ-NP-Z]{4}$/');
     Mail::assertSent(CitizenReportReceived::class, fn ($mail) => $mail->hasTo('warga@example.com') && $mail->code === implode('-', str_split($code, 4)));
     $this->get('/aduan/diterima')->assertOk()->assertSee(implode('-', str_split($code, 4)));
     $this->postJson('/aduan', $this->sample)->assertOk()->assertJsonPath('receipt', route('aduan.receipt'));
@@ -53,6 +54,33 @@ it('accepts a citizen report once and tracks staff updates with its private code
     auth()->logout();
     $this->post('/aduan/lacak', ['code' => strtolower($code)])->assertOk()->assertSee('Ditangani')->assertSee($update['message'])->assertSee($report->landmark)->assertDontSee($report->description);
     $this->post('/aduan/lacak', ['code' => 'tidak-valid'])->assertSee('Kode belum ditemukan')->assertDontSee($update['message']);
+});
+
+it('moves to the next code when the short code already belongs to another report, and retries keep it', function () {
+    $this->get('/aduan');
+    $digest = hash_hmac('sha256', session()->token().'|'.$this->sample['submission'], config('app.key'));
+    // Take the first code this submission would get, as if another report already owned it.
+    $first = now('Asia/Jakarta')->format('Ymd');
+    $bits = hexdec(substr($digest, 0, 5));
+    foreach (range(0, 3) as $i) {
+        $first .= '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[($bits >> (5 * $i)) & 31];
+    }
+    CitizenReport::create(['code_hash' => hash('sha256', $first), 'submission_hash' => 'other', 'kecamatan' => 'Ambulu', 'landmark' => 'Pasar Ambulu', 'description' => 'Jalan berlubang di depan pasar.']);
+
+    $this->post('/aduan', $this->sample)->assertRedirect('/aduan/diterima');
+    $code = session('complaint_receipt');
+    $this->post('/aduan', $this->sample)->assertRedirect('/aduan/diterima');
+
+    expect($code)->not->toBe($first)
+        ->and(session('complaint_receipt'))->toBe($code)
+        ->and(CitizenReport::count())->toBe(2);
+});
+
+it('still tracks a report by its older 20-character code', function () {
+    CitizenReport::create(['code_hash' => hash('sha256', 'ABCDEF0123456789ABCD'), 'kecamatan' => 'Ambulu', 'landmark' => 'Pasar Ambulu', 'description' => 'Jalan berlubang di depan pasar.'])
+        ->updates()->create(['status' => 'diterima']);
+
+    $this->post('/aduan/lacak', ['code' => 'abcd-ef01-2345-6789-abcd'])->assertOk()->assertSee('Pasar Ambulu');
 });
 
 it('filters citizen reports by status on the staff review page', function () {
@@ -153,4 +181,23 @@ it('compresses an uploaded video with ffmpeg', function () {
     $report = CitizenReport::sole();
     expect($report->video_path)->toEndWith('.mp4');
     Storage::disk('local')->assertExists($report->video_path);
+});
+
+it('keeps the picked map point and shows the complaint as its own pin on the staff maps', function () {
+    $this->post('/aduan', [...$this->sample, 'latitude' => '-8.17234567', 'longitude' => '113.70011'])->assertRedirect('/aduan/diterima');
+    $report = CitizenReport::sole();
+    expect((float) $report->latitude)->toBe(-8.17235)->and((float) $report->longitude)->toBe(113.70011);
+
+    $this->actingAs(User::factory()->create());
+    $this->get('/peta?hari=0')->assertOk()->assertSee('tinjauan\\/aduan?aduan='.$report->id, false);
+    // Complaints have no platform, so a platform filter leaves them off the map.
+    expect(CitizenReport::mapPoints(['hari' => 0, 'platform' => 'tiktok']))->toBeEmpty()
+        ->and(CitizenReport::mapPoints(['hari' => 0])->sole()['latlng'])->toBe([-8.17235, 113.70011]);
+    $this->get(route('aduan.review', ['aduan' => $report->id]))->assertOk()->assertSee("Aduan #{$report->id}");
+});
+
+it('rejects a map point outside Jember or with only one coordinate', function () {
+    $this->post('/aduan', [...$this->sample, 'latitude' => '-6.2', 'longitude' => '106.8'])->assertSessionHasErrors(['latitude', 'longitude']);
+    $this->post('/aduan', [...$this->sample, 'latitude' => '-8.17'])->assertSessionHasErrors('longitude');
+    $this->assertDatabaseCount('citizen_reports', 0);
 });

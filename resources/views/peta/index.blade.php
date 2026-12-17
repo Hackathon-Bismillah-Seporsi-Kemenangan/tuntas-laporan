@@ -22,8 +22,8 @@
         </form>
 
         <section class="relative min-h-[480px] flex-1 bg-gray-100 lg:min-h-0">
-            <div id="map" class="absolute inset-0 z-0" data-markers='@json($markers)' data-kecamatan='@json(config('jember.kecamatan'))'
-                data-detail-url="{{ route('laporan.index') }}" data-boundaries-url="{{ asset('geo/jember-kecamatan.geojson') }}"></div>
+            <div id="map" class="absolute inset-0 z-0" data-markers='@json($markers)' data-points='@json($points)' data-complaints='@json($complaints)' data-kecamatan='@json(config('jember.kecamatan'))'
+                data-detail-url="{{ route('laporan.index') }}" data-click-url="{{ route('laporan.index', $filters) }}" data-boundaries-url="{{ asset('geo/jember-kecamatan.geojson') }}" data-outline-url="{{ asset('geo/jember-batas.geojson') }}"></div>
 
             @if ($withoutLocation)
                 <p class="absolute top-5 left-5 z-[400] flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-sm">
@@ -43,7 +43,9 @@
                         <li class="flex items-center gap-2"><span class="size-2 rounded-full" style="background: {{ $urgency->hex() }}"></span> {{ $urgency->value }} {{ $urgency->label() }}</li>
                     @endforeach
                 </ul>
-                <p class="mt-2 max-w-36 text-[11px] text-gray-500">Angka = jumlah laporan per tingkat urgensi di tiap kecamatan.</p>
+                <p class="mt-2 max-w-36 text-[11px] text-gray-500">Satu titik = satu laporan media sosial; angka = tingkat urgensinya.</p>
+                <p class="mt-3 flex items-center gap-2 border-t border-gray-100 pt-3 text-sm"><span class="complaint-pin legend-pin" aria-hidden="true"></span> Aduan warga</p>
+                <p class="mt-1 max-w-36 text-[11px] text-gray-500">Titik persis dari form aduan.</p>
             </div>
 
             <x-density-legend />
@@ -55,7 +57,7 @@
 
         <footer class="flex flex-wrap justify-between gap-2 border-t border-gray-200 px-6 py-3 text-xs lg:px-7">
             <p class="text-gray-600">{{ $total }} laporan · {{ $total - $withoutLocation }} berlokasi · {{ $withoutLocation }} tanpa lokasi</p>
-            <p class="text-brand-700">Titik menunjukkan lokasi perkiraan (pusat kecamatan)</p>
+            <p class="text-brand-700">Laporan tanpa titik lokasi ditaruh di sekitar pusat kecamatannya</p>
         </footer>
     </div>
 </x-layouts.app>
