@@ -34,6 +34,13 @@ return [
         ],
     ],
 
+    // Speech to text for the complaint form: our own Speaches (Whisper) server, OpenAI-compatible.
+    'stt' => [
+        'url' => env('STT_BASE_URL', 'http://127.0.0.1:8001/v1'),
+        'model' => env('STT_MODEL', 'Systran/faster-whisper-small'),
+        'key' => env('STT_API_KEY'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

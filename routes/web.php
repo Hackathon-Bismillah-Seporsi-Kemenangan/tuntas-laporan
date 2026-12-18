@@ -17,6 +17,8 @@ Route::get('/', [CitizenReportController::class, 'create'])->name('aduan.create'
 // Old /aduan links keep working, but only GET may redirect: POST /aduan still submits the form.
 Route::get('/aduan', fn () => redirect('/'));
 Route::post('/aduan', [CitizenReportController::class, 'store'])->middleware('throttle:8,1')->name('aduan.store');
+// Voice to text for the description field; each call costs server CPU, so it is throttled.
+Route::post('/aduan/suara', [CitizenReportController::class, 'transcribe'])->middleware('throttle:10,1')->name('aduan.transcribe');
 Route::get('/aduan/diterima', [CitizenReportController::class, 'receipt'])->name('aduan.receipt');
 Route::get('/aduan/lacak', [CitizenReportController::class, 'track'])->name('aduan.track');
 Route::post('/aduan/lacak', [CitizenReportController::class, 'track'])->middleware('throttle:20,1');

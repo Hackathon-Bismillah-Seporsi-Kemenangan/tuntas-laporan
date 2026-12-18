@@ -98,20 +98,127 @@ if (form) {
     };
     photo.onchange = updatePreview;
 
-    // Quick size check for the optional video; the server re-checks type, size and duration.
+    // Video: "Rekam video" opens the phone's camera app through capture; desktops just get a file picker.
     const video = form.elements.video;
-    if (video) {
-        video.onchange = () => {
-            if (video.files[0]?.size > 25 * 1024 * 1024) {
-                video.value = '';
-                feedback('Ukuran video maksimal 25 MB.');
-            }
-        };
+    const videoCamera = document.getElementById('report-video-camera');
+    const videoPreview = document.getElementById('video-preview');
+
+    function updateVideo() {
+        // Quick size check; the server re-checks type, size and duration.
+        if (video.files[0]?.size > 25 * 1024 * 1024) {
+            video.value = '';
+            feedback('Ukuran video maksimal 25 MB.');
+        }
+        videoPreview.hidden = !video.files.length;
+        videoPreview.querySelector('[data-video-name]').textContent = video.files[0]?.name ?? '';
     }
+
+    video.hidden = true;
+    document.getElementById('video-controls').hidden = false;
+    form.querySelector('[data-video-gallery]').onclick = () => video.click();
+    form.querySelector('[data-video-camera]').onclick = () => videoCamera.click();
+    videoCamera.onchange = () => {
+        if (videoCamera.files.length) video.files = videoCamera.files;
+        videoCamera.value = '';
+        updateVideo();
+    };
+    video.onchange = updateVideo;
+    form.querySelector('[data-video-remove]').onclick = () => {
+        video.value = '';
+        updateVideo();
+    };
+
     form.querySelector('[data-remove]').onclick = () => {
         photo.value = '';
         updatePreview();
     };
+
+    // Step one: photo or video. Only the chosen one is sent, so switching drops the other file.
+    const panels = form.querySelectorAll('[data-media-panel]');
+    const choices = form.querySelectorAll('[data-media]');
+    function chooseMedia(type) {
+        choices.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.media === type)));
+        panels.forEach(panel => { panel.hidden = panel.dataset.mediaPanel !== type; });
+        if (type !== 'photo' && photo.files.length) { photo.value = ''; updatePreview(); }
+        if (type !== 'video' && video.files.length) { video.value = ''; updateVideo(); }
+    }
+    choices.forEach(button => { button.onclick = () => chooseMedia(button.dataset.media); });
+    document.getElementById('media-choice').hidden = false;
+    chooseMedia(null);
+
+    // Voice to text for the description: record in any browser with MediaRecorder, transcribe on our Whisper server.
+    const voice = document.getElementById('voice-input');
+    if (voice && navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
+        const description = form.elements.description;
+        const voiceButton = voice.querySelector('[data-voice]');
+        const voiceLabel = voice.querySelector('[data-voice-label]');
+        const voiceStatus = voice.querySelector('[data-voice-status]');
+        let recorder;
+        let stopTimer;
+
+        function setVoice(state, message) {
+            voiceButton.setAttribute('aria-pressed', String(state === 'recording'));
+            voiceButton.disabled = state === 'working';
+            voiceLabel.textContent = { recording: 'Berhenti', working: 'Memproses…' }[state] ?? 'Bicara';
+            voiceStatus.textContent = message;
+        }
+
+        async function transcribe(blob) {
+            if (!blob.size) {
+                setVoice('idle', 'Suara tidak terekam. Tekan Bicara lalu coba lagi.');
+                return;
+            }
+            setVoice('working', 'Mengubah suara menjadi teks…');
+            const body = new FormData();
+            body.append('_token', form.elements._token.value);
+            const extension = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
+            body.append('audio', blob, `suara.${extension}`);
+            let message = 'Koneksi terputus. Coba lagi atau ketik penjelasan.';
+            try {
+                const response = await fetch(voice.dataset.url, { method: 'POST', body, headers: { Accept: 'application/json' } });
+                const result = await response.json().catch(() => ({}));
+                if (response.ok && result.text) {
+                    // Append to what the citizen already typed, within the field's 2,000-character limit.
+                    description.value = `${description.value.trimEnd()} ${result.text}`.trim().slice(0, description.maxLength);
+                    setVoice('idle', 'Selesai. Periksa teksnya, lalu tekan Bicara untuk menambah.');
+                    return;
+                }
+                message = response.ok ? 'Suara tidak terdengar jelas. Coba lagi di tempat yang lebih tenang.'
+                    : response.status === 429 ? 'Terlalu banyak rekaman. Tunggu sebentar lalu coba lagi.'
+                    : response.status === 419 ? 'Sesi berakhir. Muat ulang halaman lalu coba lagi.'
+                    : result.message && response.status !== 422 ? result.message
+                    : Object.values(result.errors ?? {}).flat()[0] ?? 'Suara belum bisa diproses. Coba lagi atau ketik penjelasan.';
+            } catch {
+                // Network error: keep the default message.
+            }
+            setVoice('idle', message);
+        }
+
+        async function startRecording() {
+            let stream;
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            } catch {
+                setVoice('idle', 'Izin mikrofon ditolak. Izinkan mikrofon di browser, atau ketik penjelasan.');
+                return;
+            }
+            const chunks = [];
+            recorder = new MediaRecorder(stream);
+            recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+            recorder.onstop = () => {
+                clearTimeout(stopTimer);
+                stream.getTracks().forEach(track => track.stop());
+                transcribe(new Blob(chunks, { type: recorder.mimeType }));
+            };
+            recorder.start();
+            // Two minutes keeps the upload small and the server's work short.
+            stopTimer = setTimeout(() => recorder.state === 'recording' && recorder.stop(), 120000);
+            setVoice('recording', 'Merekam… tekan Berhenti bila selesai (maks. 2 menit).');
+        }
+
+        voiceButton.onclick = () => (recorder?.state === 'recording' ? recorder.stop() : startRecording());
+        voice.hidden = false;
+    }
 
     // Show a confirmation dialog instead of submitting right away.
     form.addEventListener('submit', (event) => {

@@ -10,31 +10,44 @@
         <input type="hidden" name="submission" value="{{ old('submission', $nonce) }}">
         <div id="submission-error" role="alert" tabindex="-1" @if (!$errors->any()) hidden @endif class="rounded-xl bg-red-50 p-3 text-sm text-red-800">{{ $errors->first() }}</div>
 
-        {{-- Foto: kamera langsung atau dari galeri. --}}
+        {{-- Lampiran: pilih foto atau video dulu, lalu kamera atau galeri. Tanpa JS kedua input tampil apa adanya. --}}
         <fieldset class="space-y-2">
-            <legend class="text-[13px] text-gray-900">Foto (opsional)</legend>
-            <div class="rounded-lg border border-dashed border-gray-200 bg-slate-50 p-3">
-                <input id="report-photo" name="photo" type="file" aria-label="Pilih foto lokasi" aria-describedby="photo-hint" accept="image/jpeg,image/png" class="block max-w-full text-sm file:mr-2 file:rounded-lg file:border file:border-gray-200 file:bg-white file:px-3 file:py-2">
-                <div id="photo-controls" hidden class="flex flex-wrap gap-2">
-                    <button class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-brand-700" type="button" data-camera><x-icon name="camera" class="size-[18px]" /> Ambil foto</button>
-                    <button class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-brand-700" type="button" data-gallery><x-icon name="image" class="size-[18px]" /> Pilih galeri</button>
-                    <input hidden id="report-camera" type="file" accept="image/*" capture="environment">
+            <legend class="text-[13px] text-gray-900">Foto atau video (opsional)</legend>
+            <div class="space-y-3 rounded-lg border border-dashed border-gray-200 bg-slate-50 p-3">
+                <div id="media-choice" hidden class="grid grid-cols-2 gap-2">
+                    <button class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-brand-700 justify-center aria-pressed:border-brand-700 aria-pressed:bg-brand-50" type="button" data-media="photo" aria-pressed="false"><x-icon name="camera" class="size-[18px]" /> Foto</button>
+                    <button class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-brand-700 justify-center aria-pressed:border-brand-700 aria-pressed:bg-brand-50" type="button" data-media="video" aria-pressed="false"><x-icon name="video" class="size-[18px]" /> Video</button>
                 </div>
-                <div id="photo-preview" hidden class="mt-3 flex items-center gap-3">
-                    <img alt="Pratinjau foto lokasi" class="size-16 rounded-lg object-cover">
-                    <button type="button" class="aduan-secondary" data-remove>Hapus foto</button>
-                </div>
-            </div>
-            <p id="photo-hint" class="text-xs text-gray-500">Satu foto JPG atau PNG, maksimal 6 MB. Lokasi dari foto (jika ada) otomatis dipakai di peta.</p>
-        </fieldset>
 
-        {{-- Video: dikompres otomatis di server sebelum disimpan. --}}
-        <fieldset class="space-y-2">
-            <legend class="text-[13px] text-gray-900">Video (opsional)</legend>
-            <div class="rounded-lg border border-dashed border-gray-200 bg-slate-50 p-3">
-                <input name="video" type="file" aria-label="Pilih video lokasi" aria-describedby="video-hint" accept="video/mp4,video/quicktime,video/3gpp,video/webm" class="block max-w-full text-sm file:mr-2 file:rounded-lg file:border file:border-gray-200 file:bg-white file:px-3 file:py-2">
+                <div data-media-panel="photo" class="space-y-2">
+                    <input id="report-photo" name="photo" type="file" aria-label="Pilih foto lokasi" aria-describedby="photo-hint" accept="image/jpeg,image/png" class="block max-w-full text-sm file:mr-2 file:rounded-lg file:border file:border-gray-200 file:bg-white file:px-3 file:py-2">
+                    <div id="photo-controls" hidden class="flex flex-wrap gap-2">
+                        <button class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-brand-700" type="button" data-camera><x-icon name="camera" class="size-[18px]" /> Ambil foto</button>
+                        <button class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-brand-700" type="button" data-gallery><x-icon name="image" class="size-[18px]" /> Pilih dari galeri</button>
+                        <input hidden id="report-camera" type="file" accept="image/*" capture="environment">
+                    </div>
+                    <div id="photo-preview" hidden class="flex items-center gap-3">
+                        <img alt="Pratinjau foto lokasi" class="size-16 rounded-lg object-cover">
+                        <button type="button" class="aduan-secondary" data-remove>Hapus foto</button>
+                    </div>
+                    <p id="photo-hint" class="text-xs text-gray-500">Satu foto JPG atau PNG, maksimal 6 MB. Lokasi dari foto (jika ada) otomatis dipakai di peta.</p>
+                </div>
+
+                {{-- Video dikompres otomatis di server sebelum disimpan. --}}
+                <div data-media-panel="video" class="space-y-2">
+                    <input id="report-video" name="video" type="file" aria-label="Pilih video lokasi" aria-describedby="video-hint" accept="video/mp4,video/quicktime,video/3gpp,video/webm" class="block max-w-full text-sm file:mr-2 file:rounded-lg file:border file:border-gray-200 file:bg-white file:px-3 file:py-2">
+                    <div id="video-controls" hidden class="flex flex-wrap gap-2">
+                        <button class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-brand-700" type="button" data-video-camera><x-icon name="video" class="size-[18px]" /> Rekam video</button>
+                        <button class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-brand-700" type="button" data-video-gallery><x-icon name="image" class="size-[18px]" /> Pilih dari galeri</button>
+                        <input hidden id="report-video-camera" type="file" accept="video/*" capture="environment">
+                    </div>
+                    <div id="video-preview" hidden class="flex items-center gap-3">
+                        <span class="min-w-0 flex-1 truncate text-sm text-gray-700" data-video-name></span>
+                        <button type="button" class="aduan-secondary" data-video-remove>Hapus video</button>
+                    </div>
+                    <p id="video-hint" class="text-xs text-gray-500">MP4, MOV, 3GP, atau WebM, maksimal 25 MB dan 60 detik. Video dikompres otomatis.</p>
+                </div>
             </div>
-            <p id="video-hint" class="text-xs text-gray-500">MP4, MOV, 3GP, atau WebM, maksimal 25 MB dan 60 detik. Video dikompres otomatis.</p>
         </fieldset>
 
         <div class="space-y-3">
@@ -60,10 +73,17 @@
             <p class="text-xs text-gray-500">Tuliskan patokan dan kecamatan di Jember.</p>
         </div>
 
-        <label class="block text-[13px]">Apa masalahnya dan mengapa perlu ditangani? <span class="text-brand-700" aria-hidden="true">*</span>
-            <textarea name="description" required minlength="10" maxlength="2000" rows="4" placeholder="Jelaskan kondisi masalah dan alasan perlu ditangani." class="aduan-field">{{ old('description') }}</textarea>
-            <span class="mt-2 block text-xs text-gray-500">Jangan sertakan data pribadi pada foto atau penjelasan.</span>
-        </label>
+        <div>
+            <label class="block text-[13px]">Apa masalahnya dan mengapa perlu ditangani? <span class="text-brand-700" aria-hidden="true">*</span>
+                <textarea name="description" required minlength="10" maxlength="2000" rows="4" placeholder="Jelaskan kondisi masalah dan alasan perlu ditangani." class="aduan-field">{{ old('description') }}</textarea>
+            </label>
+            {{-- Suara ke teks: direkam di browser, diubah jadi teks oleh server Whisper kita. --}}
+            <div id="voice-input" hidden data-url="{{ route('aduan.transcribe') }}" class="mt-2 flex items-center gap-3">
+                <button type="button" class="aduan-secondary shrink-0 aria-pressed:border-brand-700 aria-pressed:bg-brand-50" data-voice aria-pressed="false"><x-icon name="mic" /> <span data-voice-label>Bicara</span></button>
+                <p role="status" aria-live="polite" class="text-xs leading-5 text-gray-500" data-voice-status>Tekan Bicara untuk mengisi penjelasan dengan suara.</p>
+            </div>
+            <p class="mt-2 text-xs text-gray-500">Jangan sertakan data pribadi pada foto atau penjelasan.</p>
+        </div>
 
         <label class="block text-[13px]">Email <span class="text-gray-500">(opsional)</span>
             <input name="email" type="email" maxlength="255" autocomplete="email" value="{{ old('email') }}" placeholder="nama@contoh.com" class="aduan-field">

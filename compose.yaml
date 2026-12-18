@@ -20,6 +20,7 @@ x-laravel: &laravel
     CACHE_STORE: database
     SESSION_DRIVER: database
     LOG_CHANNEL: stderr
+    STT_BASE_URL: http://stt:8000/v1
   volumes:
     - app-storage:/var/www/html/storage/app
   extra_hosts:
@@ -79,6 +80,19 @@ services:
         condition: service_healthy
         restart: true
 
+  # Speech to text for the complaint form (Whisper). The model downloads on first start, so that start takes a while.
+  stt:
+    image: ghcr.io/speaches-ai/speaches:latest-cpu
+    restart: unless-stopped
+    environment:
+      PRELOAD_MODELS: '["${STT_MODEL:-Systran/faster-whisper-small}"]'
+      STT_MODEL_TTL: "-1"
+    ports:
+      # Only for running the app outside Docker (composer run dev); the containers use http://stt:8000.
+      - "127.0.0.1:${STT_PORT:-8001}:8000"
+    volumes:
+      - stt-models:/home/ubuntu/.cache/huggingface/hub
+
   nginx:
     image: ${NGINX_IMAGE:-tuntas-nginx:local}
     restart: unless-stopped
@@ -98,3 +112,4 @@ services:
 volumes:
   postgres-data:
   app-storage:
+  stt-models:

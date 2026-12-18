@@ -6,6 +6,7 @@ use App\Models\CitizenReport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -200,4 +201,25 @@ it('rejects a map point outside Jember or with only one coordinate', function ()
     $this->post('/aduan', [...$this->sample, 'latitude' => '-6.2', 'longitude' => '106.8'])->assertSessionHasErrors(['latitude', 'longitude']);
     $this->post('/aduan', [...$this->sample, 'latitude' => '-8.17'])->assertSessionHasErrors('longitude');
     $this->assertDatabaseCount('citizen_reports', 0);
+});
+
+it('turns a voice recording into text through our Whisper server without storing it', function () {
+    Storage::fake('local');
+    Http::fake(['*/audio/transcriptions' => Http::response(['text' => ' Jalan berlubang di depan pasar. '])]);
+
+    $this->postJson('/aduan/suara', ['audio' => UploadedFile::fake()->create('suara.webm', 40, 'audio/webm')])
+        ->assertOk()->assertExactJson(['text' => 'Jalan berlubang di depan pasar.']);
+
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/audio/transcriptions')
+        && collect($request->data())->contains(fn ($part) => $part['name'] === 'language' && $part['contents'] === 'id'));
+    expect(Storage::disk('local')->allFiles())->toBeEmpty();
+});
+
+it('explains when the voice service is down and rejects a non-audio file', function () {
+    Http::fake(['*/audio/transcriptions' => Http::response('down', 500)]);
+
+    $this->postJson('/aduan/suara', ['audio' => UploadedFile::fake()->create('suara.webm', 40, 'audio/webm')])
+        ->assertStatus(503)->assertJsonPath('message', 'Layanan suara sedang tidak tersedia. Silakan ketik penjelasan.');
+    $this->postJson('/aduan/suara', ['audio' => UploadedFile::fake()->create('catatan.txt', 1, 'text/plain')])
+        ->assertUnprocessable()->assertJsonValidationErrors('audio');
 });

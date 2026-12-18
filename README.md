@@ -4,7 +4,7 @@
 
 Banyak warga lebih memilih "curhat" di TikTok, Instagram, atau Threads daripada lapor lewat kanal resmi. Tuntas Laporan mengumpulkan postingan publik itu, lalu AI mengenali **apa masalahnya, di kecamatan mana, seberapa mendesak, dan dinas (OPD) mana yang bertanggung jawab**. Warga yang ingin melapor langsung juga bisa mengirim aduan lewat formulir web, tanpa perlu membuat akun. Semuanya tampil di satu dashboard untuk Bupati, Diskominfo, dan OPD Kabupaten Jember.
 
-- 🌐 **Web app:** _[tautan menyusul]_
+- 🌐 **Web app:** lihat [https://tuntas.duckdns.org]
 - 🎬 **Video demo:** _[tautan menyusul]_
 - 🔑 **Akun demo:** lihat [Akun demonstrasi](#8-akun-demonstrasi)
 

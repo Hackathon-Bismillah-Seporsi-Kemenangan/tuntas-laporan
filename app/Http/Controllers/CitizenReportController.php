@@ -7,6 +7,7 @@ use App\Models\CitizenReport;
 use App\Services\ComplaintPhoto;
 use App\Services\ComplaintVideo;
 use App\Services\Privacy;
+use App\Services\SpeechToText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -129,6 +130,27 @@ class CitizenReportController extends Controller
         }
 
         return redirect()->route('aduan.receipt');
+    }
+
+    /**
+     * Voice to text for the description field. The recording is only passed through, never stored.
+     */
+    public function transcribe(Request $request, SpeechToText $speech): JsonResponse
+    {
+        $request->validate([
+            // Browsers record webm (Chrome, Firefox), ogg (older Firefox) or mp4 (Safari); audio-only files often sniff as video/*.
+            'audio' => ['required', 'file', 'max:10240', 'mimetypes:audio/webm,audio/ogg,audio/mp4,audio/x-m4a,audio/aac,audio/mpeg,audio/wav,audio/x-wav,video/webm,video/ogg,video/mp4'],
+        ], ['audio.*' => 'Rekaman suara tidak bisa dibaca. Coba rekam lagi, maksimal 2 menit.']);
+
+        try {
+            $text = $speech->transcribe($request->file('audio'));
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => 'Layanan suara sedang tidak tersedia. Silakan ketik penjelasan.'], 503);
+        }
+
+        return response()->json(['text' => Str::limit($text, 2000, '')]);
     }
 
     public function receipt(Request $request): Response|RedirectResponse
