@@ -161,6 +161,6 @@
 
 /* "Kepadatan" mode: grey base map so the choropleth colors stay clean. */
 .map-muted .leaflet-tile-pane {
-    /* The base map is already grey; only drop leftover color (water), keeping road contrast. */
+    /* Drops the land, water and park colors so only the kecamatan oranges carry color; roads keep their contrast. */
     filter: grayscale(1);
 }

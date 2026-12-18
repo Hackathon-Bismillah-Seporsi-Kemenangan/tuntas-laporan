@@ -15,17 +15,81 @@ const ATTRIBUTION = '<a href="https://openfreemap.org" target="_blank">OpenFreeM
 // Fetched once for every map on the page.
 let positron;
 
-// Positron draws minor roads 88% grey on a 95% background, which vanishes at street zoom. Darker road lines (and a
-// grey edge on the white main roads) keep streets and turns readable while the map stays quiet.
-const ROADS = {
-    highway_path: { 'line-color': '#cfd3d8', 'line-opacity': 1 },
-    highway_minor: { 'line-color': '#bcc2ca', 'line-opacity': 1 },
-    highway_major_casing: { 'line-color': '#a3aab4' },
-    highway_motorway_casing: { 'line-color': '#a3aab4' },
-    highway_motorway_bridge_casing: { 'line-color': '#a3aab4' },
-    tunnel_motorway_casing: { 'line-color': '#b8bec6' },
-    highway_major_subtle: { 'line-color': '#c3c8cf' },
-    building: { 'fill-color': '#e4e5e1', 'fill-outline-color': '#cfd1cd' },
+// Changes to Positron's own layers, by layer id (paint is merged, the rest replaces). Positron draws minor roads 88% grey
+// on a 95% background and keeps main roads near-invisible below zoom 11, which reads as an empty map; darker road lines
+// keep streets readable while the base stays a quiet grey. Water turns a soft blue-grey, parks a soft green.
+const CHANGES = {
+    highway_path: { paint: { 'line-color': '#cfd3d8', 'line-opacity': 1 } },
+    highway_minor: { paint: { 'line-color': '#bcc2ca', 'line-opacity': 1 } },
+    highway_major_casing: { paint: { 'line-color': '#a3aab4' } },
+    highway_motorway_casing: { paint: { 'line-color': '#a3aab4' } },
+    highway_motorway_bridge_casing: { paint: { 'line-color': '#a3aab4' } },
+    tunnel_motorway_casing: { paint: { 'line-color': '#b8bec6' } },
+    highway_major_subtle: { paint: { 'line-color': '#adb4bd', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1, 11, 2.2] } },
+    building: { paint: { 'fill-color': '#e4e5e1', 'fill-outline-color': '#cfd1cd' } },
+    park: { paint: { 'fill-color': '#dfe9d7' } },
+    water: { paint: { 'fill-color': '#bcd0db' } },
+    waterway: { paint: { 'line-color': '#a7c1d0' } },
+    // Street names one zoom level earlier than Positron, so a street can be found before zooming all the way in.
+    'highway-name-major': { minzoom: 11 },
+    'highway-name-minor': { minzoom: 14 },
+};
+
+// Soft land colors under the roads, in place of Positron's grey wood layer: forest gets a tree-dot texture, wetland a
+// dash texture. All muted so the report dots and kecamatan colors stay the loudest thing on the map.
+const LAND = [
+    { kind: 'grass', color: '#e2ebdb' },
+    { kind: 'farmland', color: '#eeebd6' },
+    { kind: 'sand', color: '#f0eadb' },
+    { kind: 'wetland', color: '#d9e7e3', texture: 'land-dash' },
+    { kind: 'wood', color: '#d2e2cb', texture: 'land-trees' },
+];
+const landLayers = () => LAND.flatMap(({ kind, color, texture }) => {
+    const base = { type: 'fill', source: 'openmaptiles', 'source-layer': 'landcover', filter: ['==', ['get', 'class'], kind] };
+
+    return [
+        { ...base, id: `land_${kind}`, paint: { 'fill-color': color, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.6, 11, 1] } },
+        ...(texture ? [{ ...base, id: `land_${kind}_texture`, minzoom: 9, paint: { 'fill-pattern': texture, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0, 11, 1] } }] : []),
+    ];
+});
+
+// Textures drawn on demand when the map asks for them (no sprite file to fetch): a 2x canvas, 12px tile on screen.
+const TEXTURES = {
+    'land-trees': (ctx) => {
+        ctx.fillStyle = '#a9c4a0';
+        [[6, 6], [18, 18]].forEach(([x, y]) => {
+            ctx.beginPath();
+            ctx.arc(x, y, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+        });
+    },
+    'land-dash': (ctx) => {
+        ctx.fillStyle = '#a9c6c2';
+        ctx.fillRect(3, 7, 8, 2);
+        ctx.fillRect(15, 19, 8, 2);
+    },
+};
+function addTexture(map, id) {
+    if (!TEXTURES[id]) return;
+    const ctx = Object.assign(document.createElement('canvas'), { width: 24, height: 24 }).getContext('2d');
+    TEXTURES[id](ctx);
+    map.addImage(id, ctx.getImageData(0, 0, 24, 24), { pixelRatio: 2 });
+}
+
+// Names of the places people point to when describing a spot (school, mosque, market, hospital, offices), close up only.
+// Zoom levels in these styles count 512px tiles: MapLibre zoom 15 is Leaflet zoom 16.
+const PLACES = {
+    id: 'place_name',
+    type: 'symbol',
+    source: 'openmaptiles',
+    'source-layer': 'poi',
+    minzoom: 15,
+    filter: ['all', ['has', 'name'], ['any',
+        ['match', ['get', 'class'], ['school', 'college', 'hospital', 'place_of_worship', 'police', 'fire_station', 'town_hall', 'post', 'grocery'], true, false],
+        ['match', ['get', 'subclass'], ['government', 'mall'], true, false],
+    ]],
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-max-width': 8 },
+    paint: { 'text-color': '#5b6470', 'text-halo-color': '#ffffff', 'text-halo-width': 1.2 },
 };
 
 // Panes, bottom to top: kecamatan shapes (overlayPane 400), the dimming veil, the focused edge, then place names,
@@ -43,10 +107,17 @@ export function basemap(map) {
     positron ??= fetch(POSITRON).then((response) => (response.ok ? response.json() : Promise.reject(new Error(response.statusText))));
     positron.then((style) => {
         // The style split in two: shapes and roads under our layers, its names in the labels pane above them.
-        const layers = style.layers.map((layer) => (ROADS[layer.id] ? { ...layer, paint: { ...layer.paint, ...ROADS[layer.id] } } : layer));
+        const layers = style.layers.flatMap((layer) => {
+            if (layer.id === 'landcover_wood') return landLayers();
+            const change = CHANGES[layer.id];
+
+            return change ? { ...layer, ...change, paint: { ...layer.paint, ...change.paint } } : layer;
+        });
         const part = (keep) => ({ ...style, layers: layers.filter(keep) });
-        maplibreGL({ style: part((layer) => layer.type !== 'symbol'), attribution: ATTRIBUTION }).addTo(map);
-        maplibreGL({ style: part((layer) => layer.type === 'symbol'), pane: 'labels' }).addTo(map);
+        const shapes = maplibreGL({ style: part((layer) => layer.type !== 'symbol'), attribution: ATTRIBUTION }).addTo(map);
+        shapes.getMaplibreMap().on('styleimagemissing', ({ id }) => addTexture(shapes.getMaplibreMap(), id));
+        const names = part((layer) => layer.type === 'symbol');
+        maplibreGL({ style: { ...names, layers: [...names.layers, PLACES] }, pane: 'labels' }).addTo(map);
     }).catch(() => esri(map));
 }
 
