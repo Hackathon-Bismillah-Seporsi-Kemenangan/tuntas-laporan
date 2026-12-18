@@ -16,13 +16,13 @@ WORKDIR /var/www/html
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        git unzip libpq-dev libzip-dev libsqlite3-dev \
+        git unzip ffmpeg libpq-dev libzip-dev libsqlite3-dev \
         libpng-dev libjpeg62-turbo-dev libwebp-dev libfreetype6-dev libicu-dev \
     && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
     && docker-php-ext-install -j"$(nproc)" gd pdo_pgsql pcntl zip opcache intl bcmath \
     && if ! php -m | grep -qi '^pdo_sqlite$'; then docker-php-ext-install pdo_sqlite; fi \
     && php -r 'foreach (["gd","pdo_pgsql","pdo_sqlite","pcntl","posix","mbstring"] as $ext) { if (!extension_loaded($ext)) { fwrite(STDERR, "Missing PHP extension: $ext\n"); exit(1); } }' \
-    && printf '%s\n' 'expose_php=Off' 'upload_max_filesize=16M' 'post_max_size=20M' 'memory_limit=256M' > "$PHP_INI_DIR/conf.d/tuntas.ini" \
+    && printf '%s\n' 'expose_php=Off' 'upload_max_filesize=26M' 'post_max_size=30M' 'memory_limit=256M' > "$PHP_INI_DIR/conf.d/tuntas.ini" \
     && printf '%s\n' '[www]' 'clear_env = no' 'catch_workers_output = yes' > /usr/local/etc/php-fpm.d/zz-tuntas.conf \
     && rm -rf /var/lib/apt/lists/*
 

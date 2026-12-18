@@ -19,6 +19,14 @@ if (form) {
         error.textContent = message;
         error.hidden = false;
         error.focus();
+        error.scrollIntoView({ block: 'center' });
+    }
+
+    // Copy a camera file into a list of its own, so clearing the capture input cannot empty the form's input.
+    function ownCopy(file) {
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        return transfer.files;
     }
 
     function updatePreview() {
@@ -92,7 +100,7 @@ if (form) {
     }
 
     camera.onchange = () => {
-        if (camera.files.length) photo.files = camera.files;
+        if (camera.files.length) photo.files = ownCopy(camera.files[0]);
         camera.value = '';
         updatePreview();
     };
@@ -103,14 +111,26 @@ if (form) {
     const videoCamera = document.getElementById('report-video-camera');
     const videoPreview = document.getElementById('video-preview');
 
+    const videoError = form.querySelector('[data-video-error]');
+    const videoThumb = videoPreview.querySelector('[data-video-thumb]');
+    let videoUrl;
+
     function updateVideo() {
-        // Quick size check; the server re-checks type, size and duration.
-        if (video.files[0]?.size > 25 * 1024 * 1024) {
+        const file = video.files[0];
+        videoError.hidden = true;
+        // Quick size check, shown next to the control (the top error box is off-screen after the camera app);
+        // the server re-checks type, size and duration.
+        if (file?.size > 25 * 1024 * 1024) {
             video.value = '';
-            feedback('Ukuran video maksimal 25 MB.');
+            videoError.textContent = `Video ${Math.round(file.size / 1048576)} MB, maksimal 25 MB. Rekam lebih singkat (±10 detik) atau pilih video lain.`;
+            videoError.hidden = false;
         }
+        if (videoUrl) URL.revokeObjectURL(videoUrl);
+        videoUrl = video.files.length ? URL.createObjectURL(video.files[0]) : undefined;
+        if (videoUrl) videoThumb.src = videoUrl; else videoThumb.removeAttribute('src');
         videoPreview.hidden = !video.files.length;
-        videoPreview.querySelector('[data-video-name]').textContent = video.files[0]?.name ?? '';
+        videoPreview.querySelector('[data-video-name]').textContent = video.files.length
+            ? `${video.files[0].name} (${(video.files[0].size / 1048576).toFixed(1)} MB)` : '';
     }
 
     video.hidden = true;
@@ -118,7 +138,7 @@ if (form) {
     form.querySelector('[data-video-gallery]').onclick = () => video.click();
     form.querySelector('[data-video-camera]').onclick = () => videoCamera.click();
     videoCamera.onchange = () => {
-        if (videoCamera.files.length) video.files = videoCamera.files;
+        if (videoCamera.files.length) video.files = ownCopy(videoCamera.files[0]);
         videoCamera.value = '';
         updateVideo();
     };

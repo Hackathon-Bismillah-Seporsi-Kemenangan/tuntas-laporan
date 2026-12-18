@@ -17,6 +17,14 @@ dc() { docker compose "$@"; }
 dc config --quiet
 dc build app nginx
 dc up -d --no-build --no-recreate --wait --wait-timeout 120 db
+
+# Speech to text for the complaint form. The model is fetched explicitly (and kept in the stt-models volume);
+# a Hugging Face outage only disables voice input, so it warns instead of failing the deploy.
+dc up -d --no-deps stt
+stt_model=$(grep -E '^STT_MODEL=' .env | tail -n1 | cut -d= -f2- || true)
+curl -fsS --retry 20 --retry-all-errors --retry-delay 5 --max-time 1200 \
+  -X POST "http://$(dc port stt 8000)/v1/models/${stt_model:-Systran/faster-whisper-small}" \
+  || echo "WARNING: speech-to-text model download failed; voice input will answer 503 until it succeeds." >&2
 dc run --rm -T --no-deps app php -r 'foreach (["APP_KEY","AUTHOR_HASH_SALT","DB_PASSWORD"] as $v) { if (!getenv($v)) { fwrite(STDERR,"Missing $v\n"); exit(1); } } $k=getenv("APP_KEY"); if (!str_starts_with($k,"base64:") || strlen(base64_decode(substr($k,7),true) ?: "") !== 32) { fwrite(STDERR,"Invalid APP_KEY\n"); exit(1); }'
 
 # A running worker may need up to its grace period to finish its job.

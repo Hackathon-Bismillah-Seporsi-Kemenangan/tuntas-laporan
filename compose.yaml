@@ -80,12 +80,12 @@ services:
         condition: service_healthy
         restart: true
 
-  # Speech to text for the complaint form (Whisper). The model downloads on first start, so that start takes a while.
+  # Speech to text for the complaint form (Whisper).
   stt:
     image: ghcr.io/speaches-ai/speaches:latest-cpu
     restart: unless-stopped
     environment:
-      PRELOAD_MODELS: '["${STT_MODEL:-Systran/faster-whisper-small}"]'
+      # The model is downloaded by deploy/release.sh (or: curl -X POST http://127.0.0.1:8001/v1/models/<STT_MODEL>).
       STT_MODEL_TTL: "-1"
     ports:
       # Only for running the app outside Docker (composer run dev); the containers use http://stt:8000.

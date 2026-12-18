@@ -42,10 +42,12 @@
                         <input hidden id="report-video-camera" type="file" accept="video/*" capture="environment">
                     </div>
                     <div id="video-preview" hidden class="flex items-center gap-3">
+                        <video data-video-thumb muted playsinline preload="metadata" class="size-16 shrink-0 rounded-lg bg-stone-900 object-cover"></video>
                         <span class="min-w-0 flex-1 truncate text-sm text-gray-700" data-video-name></span>
                         <button type="button" class="aduan-secondary" data-video-remove>Hapus video</button>
                     </div>
-                    <p id="video-hint" class="text-xs text-gray-500">MP4, MOV, 3GP, atau WebM, maksimal 25 MB dan 60 detik. Video dikompres otomatis.</p>
+                    <p data-video-error hidden role="alert" class="text-xs text-red-700"></p>
+                    <p id="video-hint" class="text-xs text-gray-500">MP4, MOV, 3GP, atau WebM, maksimal 25 MB dan 60 detik (rekam ±10 detik saja). Video dikompres otomatis.</p>
                 </div>
             </div>
         </fieldset>
