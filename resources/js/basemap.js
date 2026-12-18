@@ -5,7 +5,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 // Bundling breaks MapLibre's own worker lookup; serve the (self-contained) worker file as a built asset instead.
-setWorkerUrl(workerUrl);
+// ?v=2: browsers cached this file for a year when nginx still sent it with the wrong type; a new URL skips that copy.
+setWorkerUrl(`${workerUrl}?v=2`);
 
 // The one map look shared by the dashboard, the report detail mini map and the citizen complaint form.
 
